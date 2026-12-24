@@ -20,6 +20,8 @@ Start "Users are being logged out and cannot sign back in". The identity provide
 
 Start "Catalogue pages are very slow". Traffic has tripled while autoscaling is off. The proposed fix adds replicas. Turning autoscaling on again is left as a manual step.
 
+This page describes the built-in rule engine, which always answers the same way. A real model may word things differently or choose another valid fix. In the recorded video, Gemini turns autoscaling back on.
+
 ## Other things to show
 
 - **Reject** a fix with a comment. Nothing changes, and the incident is escalated.

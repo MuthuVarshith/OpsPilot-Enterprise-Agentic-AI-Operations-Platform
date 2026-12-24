@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 90.0
     llm_free_models_only: bool = True
     gemini_api_key: SecretStr | None = None
-    gemini_model: str = "gemini-3.8-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     gemini_free_models: str = (
         "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-2.5-flash-lite"
     )

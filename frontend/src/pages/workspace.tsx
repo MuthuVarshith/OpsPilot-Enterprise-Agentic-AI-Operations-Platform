@@ -19,6 +19,8 @@ import { cn, duration, formatClock, label, withoutMockPrefix } from '@/lib/utils
 import { api } from '@/services/api'
 import type { Workflow, WorkflowEvent } from '@/types/api'
 
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
+
 export default function WorkspacePage() {
   const { id = '' } = useParams()
   return <Workspace key={id} id={id} />
@@ -136,7 +138,7 @@ function View({ workflow: w, events, connection }: { workflow: Workflow; events:
             {w.hypotheses.length ? <Hypotheses items={w.hypotheses} onSelect={show} /> : <p className="text-sm text-muted-foreground">{active ? 'Causes appear once the evidence is in.' : 'No cause was found.'}</p>}
           </Panel>
           {plan && <Panel title={w.plans.length > 1 ? `Fix, attempt ${plan.attempt}` : 'Fix'} action={mock}><PlanView plan={plan} /></Panel>}
-          <Panel title="Evidence" description={w.evidence.length ? `${w.evidence.filter((e) => e.kind === 'fact').length} facts and ${w.evidence.filter((e) => e.kind === 'observation').length} observations` : undefined}>
+          <Panel title="Evidence" description={w.evidence.length ? `${count(w.evidence.filter((e) => e.kind === 'fact').length, 'fact')} and ${count(w.evidence.filter((e) => e.kind === 'observation').length, 'observation')}` : undefined}>
             {w.evidence.length ? <EvidenceList items={w.evidence} highlight={highlight} onSelect={show} /> : <p className="text-sm text-muted-foreground">{active ? 'The agents are still collecting evidence.' : 'No evidence was collected.'}</p>}
           </Panel>
           <Panel title="Documents found"><RetrievedDocuments tools={w.tools} evidence={w.evidence} onSelect={show} /></Panel>

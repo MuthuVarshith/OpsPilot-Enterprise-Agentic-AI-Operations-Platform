@@ -69,6 +69,7 @@ class InfraAgent(InvestigatorAgent):
             "get_container_health",
         }
     )
+    required_tools = frozenset({"get_deployments", "get_service_config"})
     role = """
 Find out what state the affected service and its dependencies are in.
 - Check health and metrics first. Compare the start and the end of the period to see what changed and what did not.
@@ -116,6 +117,7 @@ class RemediationAgent(Agent):
 Propose how to fix the most likely cause.
 - You can only propose actions from the list you are given, with arguments that fit their schema. You cannot run them. A person decides.
 - Propose the smallest set of actions that removes the cause, normally one. Prefer reversible ones. Say plainly if an action only relieves symptoms.
+- If a release or a setting change caused the problem, prefer the action that undoes it. A restart leaves the faulty version running, so the problem comes back.
 - Do not repeat an action that already failed for this incident.
 - If no listed action fits, or the cause is too uncertain to act on, return no actions and describe manual steps.
 - Name real risks: who is affected while the action runs and what could get worse.

@@ -6,7 +6,7 @@ OpsPilot works an IT incident the way an on-call engineer would. Seven AI agents
 
 [![Demo: an incident is investigated, approved by a second person, fixed and verified](docs/demo.gif)](docs/demo.mp4)
 
-**[Watch the full demo](docs/demo.mp4)** (1 min 32 s, no sound). It shows all three demo incidents in the running application. The services in it are simulated and the AI is the built-in rule engine, as the labels on screen say. The wait for the health checks in the first incident plays at 4 times the speed.
+**[Watch the full demo](docs/demo.mp4)** (1 min 58 s, no sound). It shows all three demo incidents in the running application, investigated by a real model, Gemini 3.5 Flash-Lite on a free key. The services are simulated, as the labels on screen say. Waiting is sped up, and the caption says by how much.
 
 ## Try it
 
@@ -31,9 +31,9 @@ EMBEDDING_BACKEND=hashing
 
 | | |
 |---|---|
-| ![Operations overview](docs/images/overview.png) Overview: open incidents, service health and the demo scenarios | ![Investigation waiting for approval](docs/images/investigating.png) An investigation waits for a second person. Each mark on the timeline is a tool call |
+| ![Operations overview](docs/images/overview.png) Overview: open incidents, service health and the demo scenarios | ![Investigation waiting for approval](docs/images/workspace.png) An investigation waits for a second person. Each mark on the timeline is a tool call |
 | ![Approval request](docs/images/approvals.png) The approver sees the exact change, the expected result and the risk | ![Measured result in the dark theme](docs/images/result-dark.png) The result is measured before and after the fix. Dark theme |
-| ![Finished investigation](docs/images/workspace.png) A finished investigation with its full timeline | ![Knowledge base](docs/images/knowledge.png) Runbooks and past incidents that the agents search and cite |
+| ![Evidence with quotes](docs/images/investigating.png) Evidence with the exact quote from each tool result, and the result itself beside it | ![Knowledge base](docs/images/knowledge.png) Runbooks and past incidents that the agents search and cite |
 
 ## What is real and what is simulated
 
@@ -95,13 +95,15 @@ On 24 December 2026, on one Linux machine:
 
 | Check | Result |
 |---|---|
-| Backend tests with PostgreSQL, Redis and the demo lab | 117 passed |
+| Backend tests with PostgreSQL, Redis and the demo lab | 118 passed |
 | Interface unit tests | 17 passed |
 | Browser tests against the Docker Compose stack with default settings, including all three scenarios from start to verified fix | 10 passed |
 | Local embedding model | Runs in the container. Similarity floor set with 16 queries, see [Search](docs/RAG.md) |
 | Loki and Prometheus adapters against real servers | One full investigation completed |
 
-Not tested, because no accounts or keys were available: Gemini and NVIDIA with a real key, Jira Cloud, and a Kubernetes cluster. Their adapters are only tested against recorded message formats. The quality of a real model's reasoning has therefore not been measured. Test coverage has not been measured either.
+With Gemini 3.5 Flash-Lite, the final version of the agents ran six investigations: the orders incident four times, the other two once each. All six found the cause that the scenario had set, proposed a fix that undid it and ended with a measured recovery. An earlier version once restarted the orders service without looking at its latest release. Since then the infrastructure agent is sent back when it tries to finish without having checked recent releases and settings. Three of the orders runs could also read the report of an earlier run in the knowledge base. The one in the video could not. Six runs of three known scenarios show that the system works with a real model. They do not measure how good its reasoning is on unknown incidents.
+
+Not tested, because no accounts or keys were available: NVIDIA with a real key, Jira Cloud, and a Kubernetes cluster. Their adapters are only tested against recorded message formats. Test coverage has not been measured.
 
 ## Not done
 

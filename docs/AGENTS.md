@@ -12,6 +12,8 @@ An agent is a role description, a list of tools and an output type. LangGraph de
 | Remediation | The likely cause, allowed actions, current version, settings and replicas | None | Actions with arguments, risks, manual steps |
 | Verification | Measurements before and after | The log and infrastructure tools | Its opinion. The measurements decide |
 
+The infrastructure agent has two required tools, `get_deployments` and `get_service_config`. If the model stops without using them, it is sent back once.
+
 The code is in `backend/app/agents`. Output types are in `contracts.py`.
 
 ## From finding to fact

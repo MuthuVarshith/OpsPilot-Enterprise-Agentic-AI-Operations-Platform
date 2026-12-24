@@ -6,7 +6,7 @@ import uuid
 
 import pytest
 
-from app.agents.agents import AGENTS, KnowledgeAgent, LogAgent, RemediationAgent, TriageAgent
+from app.agents.agents import AGENTS, InfraAgent, KnowledgeAgent, LogAgent, RemediationAgent, TriageAgent
 from app.agents.base import AgentRun, Toolbox, untrusted
 from app.agents.contracts import Finding, Findings, Hypothesis
 from app.agents.evidence import calibrate, ground, quoted_in
@@ -98,6 +98,32 @@ async def test_agent_steps_are_bounded_and_repeated_calls_are_not_run_again(cont
     assert "tool_not_allowed" in messages[3].content
     assert "already have this result" in messages[5].content
     assert len(run.tools.results) == 2
+
+
+async def test_a_model_that_stops_early_is_sent_back_to_check_recent_changes(container: Container, lab_app):
+    lab_app.state.lab.start_scenario("http-500")
+    asked: list[str] = []
+
+    class Hasty(MockProvider):
+        async def generate_with_tools(self, request, tools):
+            asked.append(request.messages[-1].content)
+            wanted = ["check_api_health"] if len(asked) == 1 else []
+            if "you must also use" in asked[-1]:
+                wanted = ["get_deployments", "get_service_config"]
+            calls = [ToolCall(f"{len(asked)}-{t}", t, {"service": "orders-api"}) for t in wanted]
+            return LLMResponse("", "hasty", "hasty", calls, mocked=True)
+
+    agent = AGENTS["infra_agent"]
+    assert isinstance(agent, InfraAgent)
+    run, _ = await agent_run(container, agent, LLMRouter(Hasty()))
+    await agent.gather(run, "Check the service", {})
+    assert {r.tool for r in run.tools.results.values()} == {
+        "check_api_health",
+        "get_deployments",
+        "get_service_config",
+    }
+    # One reminder is enough: a model that still refuses is not asked for ever.
+    assert sum("you must also use" in text for text in asked) == 1
 
 
 def test_no_agent_can_reach_an_action_tool(container: Container):

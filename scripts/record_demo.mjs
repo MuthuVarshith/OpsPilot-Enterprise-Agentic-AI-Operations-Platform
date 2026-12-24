@@ -43,9 +43,9 @@ async function signIn(person) {
   return page
 }
 
-/** One captioned part of the film. `speed` is above 1 only for waiting, and the caption then says so. */
-async function film(page, caption, action, { speed = 1, gif = false } = {}) {
-  scene = { caption, speed, gif, frames: [] }
+/** One captioned part of the film. A wait longer than `fit` seconds is sped up to fit, and the caption then says so. */
+async function film(page, caption, action, { fit = Infinity, gif = false } = {}) {
+  scene = { caption, speed: 1, gif, frames: [] }
   scenes.push(scene)
   const current = scene
   const cdp = await page.context().newCDPSession(page)
@@ -58,8 +58,13 @@ async function film(page, caption, action, { speed = 1, gif = false } = {}) {
   await page.bringToFront()
   await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92 })
   await wait(300)
+  const began = Date.now() / 1000
   await action()
   current.end = Date.now() / 1000
+  if (current.end - began > fit) {
+    current.speed = Math.ceil((current.end - began) / fit)
+    current.caption += ` Shown at ${current.speed} times the speed.`
+  }
   await cdp.send('Page.stopScreencast')
   await cdp.detach()
 }
@@ -77,8 +82,8 @@ async function show(page, target, ms) {
   await wait(ms)
 }
 
-const needsApproval = (page) => page.getByRole('heading', { name: 'A person has to approve this fix' }).waitFor()
-const recovered = (page) => page.getByRole('heading', { name: 'The service recovered' }).waitFor({ timeout: 120_000 })
+const needsApproval = (page) => page.getByRole('heading', { name: 'A person has to approve this fix' }).waitFor({ timeout: 400_000 })
+const recovered = (page) => page.getByRole('heading', { name: 'The service recovered' }).waitFor({ timeout: 300_000 })
 const section = (page, name) => page.getByRole('region', { name, exact: true })
 
 const operator = await signIn('operator')
@@ -87,9 +92,12 @@ const approver = await signIn('approver')
 await film(operator, 'Omar starts a demo incident: a release leaks database connections until orders fail with HTTP 500.', async () => {
   await show(operator, section(operator, 'Demo scenarios'), 1800)
   await click(operator, operator.getByRole('button', { name: /Start scenario: Orders/ }))
-  await needsApproval(operator)
+  await operator.getByRole('group', { name: 'Timeline of steps and tool calls' }).waitFor()
   await wait(1200)
 }, { gif: true })
+await film(operator, 'Seven agents share the work: logs, metrics and past incidents are read at the same time.', async () => {
+  await needsApproval(operator)
+}, { fit: 14, gif: true })
 await film(operator, 'The agents worked through it. Each mark is a tool call, and selecting one shows its real result.', async () => {
   await show(operator, operator.getByRole('group', { name: 'Timeline of steps and tool calls' }), 1500)
   await click(operator, operator.getByRole('button', { name: /^T\d+, query metrics/i }).first())
@@ -111,10 +119,10 @@ await film(approver, 'Ana sees the exact change, the expected result and the ris
   await click(approver, approver.getByRole('button', { name: 'Approve and run' }))
   await wait(1200)
 }, { gif: true })
-await film(operator, 'Omar\u2019s page follows live: the rollback runs, then four health checks. Shown at 4 times the speed.', async () => {
+await film(operator, 'Omar\u2019s page follows live: the approved fix runs, then the service is measured again.', async () => {
   await operator.evaluate(() => scrollTo(0, 0))
   await recovered(operator)
-}, { speed: 4, gif: true })
+}, { fit: 9, gif: true })
 await film(operator, 'Recovery is measured, not claimed: error rate, latency and connections before and after the fix.', async () => {
   await show(operator, section(operator, 'Result of the fix'), 5000)
 }, { gif: true })
@@ -128,14 +136,16 @@ await film(operator, 'The report separates facts, hypotheses and the confirmed o
 
 for (const [name, start] of [
   ['Second incident: sign-in fails after a key change. The agents trace it to a key cache that lives far too long.', /Start scenario: Users/],
-  ['Third incident: the catalogue is slow. Traffic tripled while autoscaling was off, so the fix adds replicas.', /Start scenario: Catalogue/],
+  ['Third incident: the catalogue is slow. Traffic tripled while autoscaling was off.', /Start scenario: Catalogue/],
 ]) {
   await film(operator, name, async () => {
     await operator.goto(URL_)
     await show(operator, section(operator, 'Demo scenarios'), 900)
     await click(operator, operator.getByRole('button', { name: start }))
-    await needsApproval(operator)
-    await wait(1500)
+    await operator.getByRole('group', { name: 'Timeline of steps and tool calls' }).waitFor()
+  })
+  await film(operator, 'The agents investigate.', () => needsApproval(operator), { fit: 8 })
+  await film(operator, 'The likely cause and the evidence behind it.', async () => {
     await show(operator, section(operator, 'Possible causes'), 3500)
   })
   await approver.goto(`${URL_}/approvals`)

@@ -15,7 +15,7 @@ GEMINI_API_KEY=your key
 
 Get a key at https://aistudio.google.com/apikey, in a project without billing. Then restart, open **Settings** as admin and press **Check the connection**.
 
-The default model is `gemini-3.8-flash`, which has a free tier according to [Google's price list](https://aistudio.google.com/docs/pricing). Google may use free-tier content to improve its products, so do not send confidential data. Only models in `GEMINI_FREE_MODELS` are accepted while `LLM_FREE_MODELS_ONLY=true`. OpsPilot cannot see whether billing is on for your project, so keep it off to be sure that nothing is charged.
+The default model is `gemini-3.5-flash-lite`. The demo in the README was recorded with it. On 24 December 2026 the larger `gemini-3.8-flash` and `gemini-3.6-flash` were often overloaded on a free key. The default has a free tier according to [Google's price list](https://aistudio.google.com/docs/pricing). Google may use free-tier content to improve its products, so do not send confidential data. Only models in `GEMINI_FREE_MODELS` are accepted while `LLM_FREE_MODELS_ONLY=true`. OpsPilot cannot see whether billing is on for your project, so keep it off to be sure that nothing is charged.
 
 ## NVIDIA
 
