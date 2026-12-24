@@ -15,6 +15,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const scenes = []
 let scene = null
+let llm = null // which model answers, as the server reports it
 
 // The browser's own pointer is not part of a recording, so a dot follows the real mouse events.
 const pointer = () => addEventListener('DOMContentLoaded', () => {
@@ -30,6 +31,9 @@ async function signIn(person) {
   const context = await browser.newContext({ viewport: SIZE })
   await context.addInitScript(pointer)
   const page = await context.newPage()
+  page.on('response', async (r) => {
+    if (r.url().endsWith('/api/v1/system') && r.ok()) llm = (await r.json().catch(() => null))?.llm ?? llm
+  })
   await page.goto(URL_)
   await page.getByLabel('Email').fill(`${person}@opspilot.example`)
   await page.getByLabel('Password').fill(process.env.SEED_PASSWORD ?? 'opspilot-demo')
@@ -141,7 +145,10 @@ for (const [name, start] of [
     await show(operator, section(operator, 'Result of the fix'), 3800)
   })
 }
-await film(operator, 'All three are resolved. In this demo the services are simulated and the AI is a labelled rule engine.', async () => {
+const primary = llm?.providers.find((p) => p.role === 'primary')
+if (!primary) throw new Error('The server did not say which model it uses')
+const ai = primary.mocked ? 'the AI is a labelled rule engine' : `the main AI model is ${primary.model}`
+await film(operator, `All three are resolved. In this demo the services are simulated and ${ai}.`, async () => {
   await click(operator, operator.getByRole('link', { name: 'Incidents', exact: true }))
   await wait(4000)
 })
