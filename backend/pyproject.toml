@@ -1,0 +1,62 @@
+[project]
+name = "opspilot"
+version = "0.1.0"
+description = "Agentic incident operations platform"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "sqlalchemy[asyncio]>=2.0",
+  "psycopg[binary,pool]>=3.2",
+  "pgvector>=0.3",
+  "alembic>=1.13",
+  "pydantic>=2.8",
+  "pydantic-settings>=2.4",
+  "redis>=5",
+  "langgraph>=1.0",
+  "langgraph-checkpoint-postgres>=3.0",
+  "google-genai>=1.50",
+  "pypdf>=5",
+  "python-multipart>=0.0.9",
+  "pyjwt>=2.9",
+  "argon2-cffi>=23",
+  "httpx>=0.27",
+  "structlog>=24",
+  "opentelemetry-sdk>=1.27",
+  "opentelemetry-exporter-otlp-proto-http>=1.27",
+]
+
+[project.optional-dependencies]
+embeddings = ["sentence-transformers>=3"]
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.6", "mypy>=1.11", "reportlab>=4", "respx>=0.21"]
+
+[tool.setuptools]
+packages = []
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+pythonpath = [".", "../infra/demo-lab"]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 125
+target-version = "py312"
+src = [".", "../infra/demo-lab"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "ASYNC", "S", "RUF"]
+ignore = ["B008", "S101", "S311", "RUF001", "RUF012"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+
+[tool.mypy]
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+ignore_missing_imports = true
+check_untyped_defs = true
