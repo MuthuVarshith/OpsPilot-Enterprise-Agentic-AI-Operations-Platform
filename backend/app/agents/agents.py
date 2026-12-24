@@ -6,7 +6,11 @@ from typing import Any
 
 from app.agents.base import Agent, AgentRun, InvestigatorAgent, ToolUsingAgent, untrusted
 from app.agents.contracts import (
-    InvestigationPlan, RemediationProposal, RootCauseReport, TriageReport, VerificationOpinion,
+    InvestigationPlan,
+    RemediationProposal,
+    RootCauseReport,
+    TriageReport,
+    VerificationOpinion,
 )
 
 
@@ -19,7 +23,9 @@ Read a new ticket and turn it into a structured triage report.
 - List what is missing that would change how you investigate.
 """
 
-    async def triage(self, run: AgentRun, incident: dict[str, Any], services: list[dict[str, Any]]) -> TriageReport:
+    async def triage(
+        self, run: AgentRun, incident: dict[str, Any], services: list[dict[str, Any]]
+    ) -> TriageReport:
         prompt = f"Service catalogue:\n{untrusted(services)}\n\nTicket:\n{untrusted(incident)}\n\nWrite the triage report."
         return await self.decide(run, prompt, TriageReport, {"incident": incident, "services": services})
 
@@ -52,10 +58,17 @@ Find out what the logs show about an incident.
 
 class InfraAgent(InvestigatorAgent):
     name, title = "infra_agent", "Infrastructure Health Agent"
-    allowed_tools = frozenset({
-        "check_api_health", "query_metrics", "get_service_status", "get_service_dependencies", "get_deployments",
-        "get_service_config", "get_container_health",
-    })
+    allowed_tools = frozenset(
+        {
+            "check_api_health",
+            "query_metrics",
+            "get_service_status",
+            "get_service_dependencies",
+            "get_deployments",
+            "get_service_config",
+            "get_container_health",
+        }
+    )
     role = """
 Find out what state the affected service and its dependencies are in.
 - Check health and metrics first. Compare the start and the end of the period to see what changed and what did not.
@@ -91,7 +104,9 @@ Work out the most likely causes from the collected evidence.
 """
 
     async def analyse(self, run: AgentRun, brief: dict[str, Any]) -> RootCauseReport:
-        prompt = f"Incident, evidence and earlier attempts:\n{untrusted(brief)}\n\nWrite the root cause report."
+        prompt = (
+            f"Incident, evidence and earlier attempts:\n{untrusted(brief)}\n\nWrite the root cause report."
+        )
         return await self.decide(run, prompt, RootCauseReport, brief)
 
 
@@ -125,10 +140,21 @@ Judge whether an incident is over after an action was applied.
 """
 
     async def verify(self, run: AgentRun, brief: dict[str, Any]) -> VerificationOpinion:
-        messages = await self.gather(run, f"Action and measurements:\n{untrusted(brief)}\n\nCheck whether the incident is over.", brief)
+        messages = await self.gather(
+            run, f"Action and measurements:\n{untrusted(brief)}\n\nCheck whether the incident is over.", brief
+        )
         return await self.conclude(run, messages, "Write your verdict now.", VerificationOpinion, brief)
 
 
-AGENTS: dict[str, Agent] = {a.name: a for a in (
-    TriageAgent(), LogAgent(), InfraAgent(), KnowledgeAgent(), RootCauseAgent(), RemediationAgent(), VerificationAgent(),
-)}
+AGENTS: dict[str, Agent] = {
+    a.name: a
+    for a in (
+        TriageAgent(),
+        LogAgent(),
+        InfraAgent(),
+        KnowledgeAgent(),
+        RootCauseAgent(),
+        RemediationAgent(),
+        VerificationAgent(),
+    )
+}

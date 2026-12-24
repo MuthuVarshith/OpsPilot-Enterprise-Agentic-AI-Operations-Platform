@@ -8,6 +8,7 @@ import math
 import re
 import threading
 from abc import ABC, abstractmethod
+from itertools import pairwise
 from typing import Any
 
 from app.core.config import Settings
@@ -62,9 +63,11 @@ class HashingEmbedder(Embedder):
         self.dimension = dimension
 
     def _vector(self, text: str) -> list[float]:
-        words = [re.sub(r"(ing|ed|es|s)$", "", w) for w in re.findall(r"[a-z0-9]+", text.lower()) if len(w) > 2]
+        words = [
+            re.sub(r"(ing|ed|es|s)$", "", w) for w in re.findall(r"[a-z0-9]+", text.lower()) if len(w) > 2
+        ]
         vector = [0.0] * self.dimension
-        for token in words + [f"{a} {b}" for a, b in zip(words, words[1:], strict=False)]:
+        for token in words + [f"{a} {b}" for a, b in pairwise(words)]:
             digest = hashlib.blake2b(token.encode(), digest_size=8).digest()
             vector[int.from_bytes(digest[:4], "big") % self.dimension] += 1.0 if digest[4] & 1 else -1.0
         norm = math.sqrt(sum(v * v for v in vector)) or 1.0

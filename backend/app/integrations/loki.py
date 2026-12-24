@@ -39,9 +39,15 @@ class LokiLogs(LogsAdapter):
     async def search(self, service, level, contains, minutes, limit) -> LogPage:  # type: ignore[no-untyped-def]
         end = datetime.now(UTC)
         query = self.build_query(service, level, contains)
-        window = {"start": int((end - timedelta(minutes=minutes)).timestamp() * 1e9), "end": int(end.timestamp() * 1e9)}
+        window = {
+            "start": int((end - timedelta(minutes=minutes)).timestamp() * 1e9),
+            "end": int(end.timestamp() * 1e9),
+        }
         data = await request_json(
-            self._http, "Loki", "GET", "/loki/api/v1/query_range",
+            self._http,
+            "Loki",
+            "GET",
+            "/loki/api/v1/query_range",
             params={"query": query, **window, "limit": limit, "direction": "backward"},
         )
         entries: list[LogEntry] = []
@@ -50,11 +56,16 @@ class LokiLogs(LogsAdapter):
                 entries.append(self._entry(stream["stream"], nanos, line))
         entries.sort(key=lambda e: e.timestamp, reverse=True)
         count = await request_json(
-            self._http, "Loki", "GET", "/loki/api/v1/query",
+            self._http,
+            "Loki",
+            "GET",
+            "/loki/api/v1/query",
             params={"query": f"sum(count_over_time({query} [{minutes}m]))", "time": window["end"]},
         )
         result = count["data"]["result"]
-        return LogPage(total=int(float(result[0]["value"][1])) if result else len(entries), entries=entries[:limit])
+        return LogPage(
+            total=int(float(result[0]["value"][1])) if result else len(entries), entries=entries[:limit]
+        )
 
     @staticmethod
     def _entry(labels: dict[str, str], nanos: str, line: str) -> LogEntry:
@@ -65,12 +76,15 @@ class LokiLogs(LogsAdapter):
                 fields = parsed
         except ValueError:
             pass
-        return LogEntry.model_validate({
-            **{k: v for k, v in fields.items() if k in LogEntry.model_fields},
-            "timestamp": datetime.fromtimestamp(int(nanos) / 1e9, UTC).isoformat(),
-            "service": labels.get("service", "unknown"), "level": labels.get("level", "UNKNOWN").upper(),
-            "message": str(fields.get("message", line)),
-        })
+        return LogEntry.model_validate(
+            {
+                **{k: v for k, v in fields.items() if k in LogEntry.model_fields},
+                "timestamp": datetime.fromtimestamp(int(nanos) / 1e9, UTC).isoformat(),
+                "service": labels.get("service", "unknown"),
+                "level": labels.get("level", "UNKNOWN").upper(),
+                "message": str(fields.get("message", line)),
+            }
+        )
 
     async def check(self) -> CheckResult:
         try:

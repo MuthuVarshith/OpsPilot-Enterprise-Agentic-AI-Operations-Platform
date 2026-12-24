@@ -67,34 +67,92 @@ def _estate(start: datetime) -> dict[str, Service]:
 
     services = [
         Service(
-            "orders-api", "api", "Order creation and lookup API", 60, 85, 0.45, 3, 10,
+            "orders-api",
+            "api",
+            "Order creation and lookup API",
+            60,
+            85,
+            0.45,
+            3,
+            10,
             ["orders-db", "auth-service"],
             {"DB_POOL_SIZE": 30, "DB_POOL_TIMEOUT_SECONDS": 5, "LOG_LEVEL": "INFO"},
-            [dep("2.12.4", 31, "priya.n", "Add idempotency keys to order creation"),
-             dep("2.13.1", 9, "tomasz.w", "Upgrade HTTP client")],
+            [
+                dep("2.12.4", 31, "priya.n", "Add idempotency keys to order creation"),
+                dep("2.13.1", 9, "tomasz.w", "Upgrade HTTP client"),
+            ],
         ),
         Service(
-            "orders-db", "database", "PostgreSQL primary for orders", 180, 4, 0.12, 1, 1, [],
-            {"MAX_CONNECTIONS": 200}, [dep("16.4", 120, "dba-team", "Minor version upgrade")],
+            "orders-db",
+            "database",
+            "PostgreSQL primary for orders",
+            180,
+            4,
+            0.12,
+            1,
+            1,
+            [],
+            {"MAX_CONNECTIONS": 200},
+            [dep("16.4", 120, "dba-team", "Minor version upgrade")],
         ),
         Service(
-            "auth-service", "api", "Validates access tokens issued by the identity provider", 140, 22, 0.16, 3, 8,
+            "auth-service",
+            "api",
+            "Validates access tokens issued by the identity provider",
+            140,
+            22,
+            0.16,
+            3,
+            8,
             ["identity-provider"],
             {"JWKS_CACHE_TTL_SECONDS": 300, "TOKEN_LEEWAY_SECONDS": 30, "LOG_LEVEL": "INFO"},
-            [dep("4.6.0", 40, "lena.k", "Support ES256 tokens"),
-             dep("4.7.2", 18, "lena.k", "Reduce token validation allocations")],
+            [
+                dep("4.6.0", 40, "lena.k", "Support ES256 tokens"),
+                dep("4.7.2", 18, "lena.k", "Reduce token validation allocations"),
+            ],
         ),
         Service(
-            "identity-provider", "external", "Third-party OpenID Connect provider", 20, 60, 0.2, 2, 2, [], {},
+            "identity-provider",
+            "external",
+            "Third-party OpenID Connect provider",
+            20,
+            60,
+            0.2,
+            2,
+            2,
+            [],
+            {},
             [dep("vendor", 200, "vendor", "Managed by vendor")],
         ),
         Service(
-            "catalog-api", "api", "Product search and catalogue pages", 90, 110, 0.62, 3, 12, ["search-index"],
-            {"WORKER_CONCURRENCY": 16, "REQUEST_TIMEOUT_MS": 5000, "AUTOSCALING_ENABLED": True, "LOG_LEVEL": "INFO"},
+            "catalog-api",
+            "api",
+            "Product search and catalogue pages",
+            90,
+            110,
+            0.62,
+            3,
+            12,
+            ["search-index"],
+            {
+                "WORKER_CONCURRENCY": 16,
+                "REQUEST_TIMEOUT_MS": 5000,
+                "AUTOSCALING_ENABLED": True,
+                "LOG_LEVEL": "INFO",
+            },
             [dep("7.1.0", 22, "arjun.s", "Facet filters"), dep("7.1.3", 12, "arjun.s", "Fix facet ordering")],
         ),
         Service(
-            "search-index", "datastore", "Search index used by the catalogue", 90, 14, 0.2, 2, 4, [], {},
+            "search-index",
+            "datastore",
+            "Search index used by the catalogue",
+            90,
+            14,
+            0.2,
+            2,
+            4,
+            [],
+            {},
             [dep("8.15.0", 65, "platform", "Version upgrade")],
         ),
     ]
@@ -186,18 +244,33 @@ class Lab:
     def _prepare_fault(self, scenario: str) -> None:
         if scenario == "http-500":
             s = self.services["orders-api"]
-            s.deployments.append(Deployment("2.14.0", self.now, "tomasz.w", "Move order lookup to a manual session scope"))
+            s.deployments.append(
+                Deployment("2.14.0", self.now, "tomasz.w", "Move order lookup to a manual session scope")
+            )
             s.started_at, s.pool_in_use = self.now, 0
             self._log(s, "INFO", "Deployment 2.14.0 rolled out to 3 replicas", event="deployment")
         elif scenario == "auth-failure":
-            self._set_config("auth-service", "JWKS_CACHE_TTL_SECONDS", 604800, "lena.k", "Reduce calls to identity provider")
+            self._set_config(
+                "auth-service",
+                "JWKS_CACHE_TTL_SECONDS",
+                604800,
+                "lena.k",
+                "Reduce calls to identity provider",
+            )
         elif scenario == "high-cpu":
-            self._set_config("catalog-api", "AUTOSCALING_ENABLED", False, "arjun.s", "Pause autoscaling during cost review")
+            self._set_config(
+                "catalog-api", "AUTOSCALING_ENABLED", False, "arjun.s", "Pause autoscaling during cost review"
+            )
 
     def _trigger_fault(self, scenario: str) -> None:
         if scenario == "auth-failure":
             self.idp_kid = "idp-2026-12"
-            self._log(self.services["identity-provider"], "INFO", "Signing key rotated, new key id idp-2026-12", event="key_rotation")
+            self._log(
+                self.services["identity-provider"],
+                "INFO",
+                "Signing key rotated, new key id idp-2026-12",
+                event="key_rotation",
+            )
         elif scenario == "high-cpu":
             self.traffic["catalog-api"] = 3.1
 
@@ -205,7 +278,14 @@ class Lab:
 
     def _tick(self) -> None:
         failures: dict[str, float] = {}
-        for name in ["orders-db", "search-index", "identity-provider", "auth-service", "catalog-api", "orders-api"]:
+        for name in [
+            "orders-db",
+            "search-index",
+            "identity-provider",
+            "auth-service",
+            "catalog-api",
+            "orders-api",
+        ]:
             failures[name] = self._simulate(self.services[name])
 
     def _simulate(self, s: Service) -> float:
@@ -234,15 +314,28 @@ class Lab:
                 latency = s.config["DB_POOL_TIMEOUT_SECONDS"] * 1000 * rng.uniform(0.96, 1.03)
                 for _ in range(3):
                     self._log(
-                        s, "ERROR",
+                        s,
+                        "ERROR",
                         f"sqlalchemy.exc.TimeoutError: QueuePool limit of size {int(pool)} overflow 0 reached, "
                         f"connection timed out, timeout {s.config['DB_POOL_TIMEOUT_SECONDS']:.2f}",
-                        exception="sqlalchemy.exc.TimeoutError", path="POST /v1/orders", status=500,
+                        exception="sqlalchemy.exc.TimeoutError",
+                        path="POST /v1/orders",
+                        status=500,
                     )
-                self._log(s, "ERROR", "Unhandled exception while creating order, returning HTTP 500",
-                          exception="OrderCreationError", path="POST /v1/orders", status=500)
+                self._log(
+                    s,
+                    "ERROR",
+                    "Unhandled exception while creating order, returning HTTP 500",
+                    exception="OrderCreationError",
+                    path="POST /v1/orders",
+                    status=500,
+                )
             elif busy > pool * 0.75 and rng.random() < 0.4:
-                self._log(s, "WARNING", f"Database pool usage high: {busy:.0f} of {pool:.0f} connections checked out")
+                self._log(
+                    s,
+                    "WARNING",
+                    f"Database pool usage high: {busy:.0f} of {pool:.0f} connections checked out",
+                )
 
         if s.name == "auth-service":
             age = (self.now - (s.jwks_fetched_at or self.now)).total_seconds()
@@ -254,21 +347,33 @@ class Lab:
                 auth_rejects = rng.uniform(0.82, 0.93)
                 for _ in range(3):
                     self._log(
-                        s, "ERROR",
+                        s,
+                        "ERROR",
                         f"TokenValidationError: signing key '{self.idp_kid}' not found in cached JWKS "
                         f"(cached key '{s.jwks_cached_kid}', cache age {int(age)}s, ttl {s.config['JWKS_CACHE_TTL_SECONDS']}s)",
-                        exception="TokenValidationError", path="POST /v1/token/validate", status=401,
+                        exception="TokenValidationError",
+                        path="POST /v1/token/validate",
+                        status=401,
                     )
 
         if cpu_raw > 85:
             overload = min((cpu_raw - 85) / 60, 1.0)
             latency *= 1 + overload * 38
             error_rate = max(error_rate, 0.04 + overload * 0.16)
-            self._log(s, "WARNING", f"Worker queue saturated: {int(40 + overload * 260)} requests waiting, all workers busy")
+            self._log(
+                s,
+                "WARNING",
+                f"Worker queue saturated: {int(40 + overload * 260)} requests waiting, all workers busy",
+            )
             for _ in range(2):
-                self._log(s, "ERROR",
-                          f"RequestTimeout: GET /v1/products/search exceeded {s.config.get('REQUEST_TIMEOUT_MS', 5000)} ms",
-                          exception="RequestTimeout", path="GET /v1/products/search", status=504)
+                self._log(
+                    s,
+                    "ERROR",
+                    f"RequestTimeout: GET /v1/products/search exceeded {s.config.get('REQUEST_TIMEOUT_MS', 5000)} ms",
+                    exception="RequestTimeout",
+                    path="GET /v1/products/search",
+                    status=504,
+                )
 
         if rng.random() < 0.25:
             self._log(s, "INFO", f"Handled {int(rps * TICK_SECONDS)} requests in the last {TICK_SECONDS}s")
@@ -276,12 +381,19 @@ class Lab:
             self._log(s, "WARNING", "Slow client closed connection before response was sent")
 
         memory = 42 + (s.pool_in_use * 0.4) + min(cpu, 99) * 0.12 + rng.uniform(-1, 1)
-        s.metrics.append({
-            "timestamp": self.now, "cpu_percent": round(cpu, 1), "memory_percent": round(memory, 1),
-            "requests_per_second": round(rps, 1), "latency_p95_ms": round(latency, 1),
-            "error_rate_percent": round(error_rate * 100, 2), "unauthorized_rate_percent": round(auth_rejects * 100, 2),
-            "replicas": s.replicas, **extra,
-        })
+        s.metrics.append(
+            {
+                "timestamp": self.now,
+                "cpu_percent": round(cpu, 1),
+                "memory_percent": round(memory, 1),
+                "requests_per_second": round(rps, 1),
+                "latency_p95_ms": round(latency, 1),
+                "error_rate_percent": round(error_rate * 100, 2),
+                "unauthorized_rate_percent": round(auth_rejects * 100, 2),
+                "replicas": s.replicas,
+                **extra,
+            }
+        )
         return error_rate
 
     def _fetch_jwks(self, s: Service) -> None:
@@ -290,11 +402,18 @@ class Lab:
     def _log(self, s: Service, level: str, message: str, **fields: Any) -> None:
         self._log_seq += 1
         jitter = timedelta(milliseconds=self.rng.randint(0, TICK_SECONDS * 1000 - 1))
-        self.logs.append({
-            "id": f"log-{self._log_seq}", "timestamp": self.now - jitter, "service": s.name, "level": level,
-            "message": message, "instance": f"{s.name}-{self.rng.randint(1, max(1, s.replicas))}",
-            "version": s.version, **fields,
-        })
+        self.logs.append(
+            {
+                "id": f"log-{self._log_seq}",
+                "timestamp": self.now - jitter,
+                "service": s.name,
+                "level": level,
+                "message": message,
+                "instance": f"{s.name}-{self.rng.randint(1, max(1, s.replicas))}",
+                "version": s.version,
+                **fields,
+            }
+        )
 
     # -- reads -------------------------------------------------------------------------------------------------
 
@@ -309,10 +428,18 @@ class Lab:
             s = self.service(name)
             m = s.metrics[-1]
             return {
-                "service": s.name, "kind": s.kind, "description": s.description, "state": self._state(m),
-                "version": s.version, "replicas_ready": s.replicas, "replicas_desired": s.replicas,
-                "max_replicas": s.max_replicas, "restarts": s.restarts, "started_at": s.started_at.isoformat(),
-                "dependencies": s.dependencies, "observed_at": m["timestamp"].isoformat(),
+                "service": s.name,
+                "kind": s.kind,
+                "description": s.description,
+                "state": self._state(m),
+                "version": s.version,
+                "replicas_ready": s.replicas,
+                "replicas_desired": s.replicas,
+                "max_replicas": s.max_replicas,
+                "restarts": s.restarts,
+                "started_at": s.started_at.isoformat(),
+                "dependencies": s.dependencies,
+                "observed_at": m["timestamp"].isoformat(),
             }
 
     @staticmethod
@@ -337,8 +464,12 @@ class Lab:
             elif m["cpu_percent"] > 85:
                 detail = f"CPU at {m['cpu_percent']}%, requests are queueing"
             return {
-                "service": name, "status": state, "http_status": 503 if state == "critical" else 200,
-                "latency_ms": m["latency_p95_ms"], "detail": detail, "dependencies": checks,
+                "service": name,
+                "status": state,
+                "http_status": 503 if state == "critical" else 200,
+                "latency_ms": m["latency_p95_ms"],
+                "detail": detail,
+                "dependencies": checks,
                 "checked_at": m["timestamp"].isoformat(),
             }
 
@@ -351,11 +482,16 @@ class Lab:
             step = max(1, len(points) // 60)
             return {
                 "service": name,
-                "from": since.isoformat(), "to": self.now.isoformat(),
+                "from": since.isoformat(),
+                "to": self.now.isoformat(),
                 "summary": {
-                    k: {"first": points[0].get(k), "last": points[-1][k],
-                        "min": min(p.get(k, 0) for p in points), "max": max(p.get(k, 0) for p in points),
-                        "avg": round(sum(p.get(k, 0) for p in points) / len(points), 2)}
+                    k: {
+                        "first": points[0].get(k),
+                        "last": points[-1][k],
+                        "min": min(p.get(k, 0) for p in points),
+                        "max": max(p.get(k, 0) for p in points),
+                        "avg": round(sum(p.get(k, 0) for p in points) / len(points), 2),
+                    }
                     for k in keys
                 },
                 "points": [{**p, "timestamp": p["timestamp"].isoformat()} for p in points[::step]],
@@ -371,10 +507,16 @@ class Lab:
             since = self.now - timedelta(minutes=minutes)
             needle = (contains or "").lower()
             hits = [
-                e for e in self.logs
-                if e["timestamp"] >= since and (not service or e["service"] == service)
+                e
+                for e in self.logs
+                if e["timestamp"] >= since
+                and (not service or e["service"] == service)
                 and (not level or e["level"] == level)
-                and (not needle or needle in e["message"].lower() or needle in str(e.get("exception", "")).lower())
+                and (
+                    not needle
+                    or needle in e["message"].lower()
+                    or needle in str(e.get("exception", "")).lower()
+                )
             ]
             hits.sort(key=lambda e: e["timestamp"], reverse=True)
             return {
@@ -386,9 +528,17 @@ class Lab:
         with self._lock:
             s = self.service(name)
             return {
-                "service": name, "current_version": s.version,
-                "history": [{"version": d.version, "deployed_at": d.deployed_at.isoformat(), "author": d.author,
-                             "summary": d.summary} for d in reversed(s.deployments)],
+                "service": name,
+                "current_version": s.version,
+                "history": [
+                    {
+                        "version": d.version,
+                        "deployed_at": d.deployed_at.isoformat(),
+                        "author": d.author,
+                        "summary": d.summary,
+                    }
+                    for d in reversed(s.deployments)
+                ],
             }
 
     def config(self, name: str) -> dict[str, Any]:
@@ -403,9 +553,14 @@ class Lab:
             return {
                 "service": name,
                 "containers": [
-                    {"name": f"{name}-{i + 1}", "state": "running", "restarts": s.restarts,
-                     "started_at": s.started_at.isoformat(), "cpu_percent": m["cpu_percent"],
-                     "memory_percent": m["memory_percent"]}
+                    {
+                        "name": f"{name}-{i + 1}",
+                        "state": "running",
+                        "restarts": s.restarts,
+                        "started_at": s.started_at.isoformat(),
+                        "cpu_percent": m["cpu_percent"],
+                        "memory_percent": m["memory_percent"],
+                    }
                     for i in range(s.replicas)
                 ],
             }
@@ -415,12 +570,20 @@ class Lab:
     def _operable(self, name: str) -> Service:
         s = self.service(name)
         if s.kind == "external":
-            raise LabError("not_operable", f"{name} is run by a third party and cannot be changed from here", 409)
+            raise LabError(
+                "not_operable", f"{name} is run by a third party and cannot be changed from here", 409
+            )
         return s
 
     def _record(self, action: str, s: Service, detail: str, actor: str, **changes: Any) -> dict[str, Any]:
-        entry = {"action": action, "service": s.name, "detail": detail, "actor": actor,
-                 "applied_at": datetime.now(UTC).isoformat(), **changes}
+        entry = {
+            "action": action,
+            "service": s.name,
+            "detail": detail,
+            "actor": actor,
+            "applied_at": datetime.now(UTC).isoformat(),
+            **changes,
+        }
         self.actions.append(entry)
         return entry
 
@@ -448,8 +611,14 @@ class Lab:
             s.deployments.append(Deployment(previous.version, self.now, actor, f"Rollback from {before}"))
             self._restart(s)
             self._log(s, "INFO", f"Rolled back from {before} to {previous.version}", event="deployment")
-            return self._record("rollback_deployment", s, f"Rolled {name} back from {before} to {previous.version}", actor,
-                                before=before, after=previous.version)
+            return self._record(
+                "rollback_deployment",
+                s,
+                f"Rolled {name} back from {before} to {previous.version}",
+                actor,
+                before=before,
+                after=previous.version,
+            )
 
     def scale(self, name: str, replicas: int, actor: str) -> dict[str, Any]:
         with self._lock:
@@ -458,15 +627,27 @@ class Lab:
                 raise LabError("out_of_range", f"{name} can run between 1 and {s.max_replicas} replicas", 422)
             before, s.replicas = s.replicas, replicas
             self._log(s, "INFO", f"Scaled from {before} to {replicas} replicas", event="scale")
-            return self._record("scale_service", s, f"Scaled {name} from {before} to {replicas} replicas", actor,
-                                before=before, after=replicas)
+            return self._record(
+                "scale_service",
+                s,
+                f"Scaled {name} from {before} to {replicas} replicas",
+                actor,
+                before=before,
+                after=replicas,
+            )
 
     def _set_config(self, name: str, key: str, value: Any, actor: str, reason: str) -> dict[str, Any]:
         s = self.services[name]
         before = s.config[key]
         s.config[key] = value
-        change = {"key": key, "before": before, "after": value, "author": actor, "reason": reason,
-                  "changed_at": self.now.isoformat()}
+        change = {
+            "key": key,
+            "before": before,
+            "after": value,
+            "author": actor,
+            "reason": reason,
+            "changed_at": self.now.isoformat(),
+        }
         s.config_changes.append(change)
         self._log(s, "INFO", f"Configuration changed: {key} from {before} to {value}", event="config_change")
         return change
@@ -490,5 +671,11 @@ class Lab:
                 raise LabError("bad_value", f"{value!r} is not valid for {key}", 422) from None
             change = self._set_config(name, key, value, actor, "Changed through operations API")
             self._restart(s)
-            return self._record("update_service_config", s, f"Set {key} on {name} to {value}", actor,
-                                before=change["before"], after=value)
+            return self._record(
+                "update_service_config",
+                s,
+                f"Set {key} on {name} to {value}",
+                actor,
+                before=change["before"],
+                after=value,
+            )

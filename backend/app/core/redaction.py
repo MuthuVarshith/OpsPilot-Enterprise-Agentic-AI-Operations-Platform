@@ -6,7 +6,10 @@ import re
 from typing import Any
 
 MASK = "[redacted]"
-_SENSITIVE_KEY = re.compile(r"(pass(word|wd)|secret|api[_-]?key|authorization|cookie|private[_-]?key|(access|refresh|api|auth|bearer)_?token$|^token$)", re.I)
+_SENSITIVE_KEY = re.compile(
+    r"(pass(word|wd)|secret|api[_-]?key|authorization|cookie|private[_-]?key|(access|refresh|api|auth|bearer)_?token$|^token$)",
+    re.I,
+)
 _PATTERNS = [
     re.compile(r"\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*"),
     re.compile(r"(?i)\b(bearer|basic)\s+[a-z0-9._~+/=-]{12,}"),
@@ -27,7 +30,10 @@ def redact(value: Any) -> Any:
     if isinstance(value, str):
         return redact_text(value)
     if isinstance(value, dict):
-        return {k: MASK if isinstance(k, str) and _SENSITIVE_KEY.search(k) else redact(v) for k, v in value.items()}
+        return {
+            k: MASK if isinstance(k, str) and _SENSITIVE_KEY.search(k) else redact(v)
+            for k, v in value.items()
+        }
     if isinstance(value, list | tuple):
         return [redact(v) for v in value]
     return value

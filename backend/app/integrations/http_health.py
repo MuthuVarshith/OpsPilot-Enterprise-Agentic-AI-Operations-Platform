@@ -26,12 +26,18 @@ class HttpHealth(HealthAdapter):
         try:
             reply = await self._http.get(health_url)
         except httpx.HTTPError as exc:
-            return HealthResult(service=service, status="unreachable", detail=type(exc).__name__, checked_at=now)
+            return HealthResult(
+                service=service, status="unreachable", detail=type(exc).__name__, checked_at=now
+            )
         latency = round((time.monotonic() - started) * 1000, 1)
         status = "healthy" if reply.is_success else "critical" if reply.status_code >= 500 else "degraded"
         return HealthResult(
-            service=service, status=status, http_status=reply.status_code, latency_ms=latency,
-            detail=reply.text[:300], checked_at=now,
+            service=service,
+            status=status,
+            http_status=reply.status_code,
+            latency_ms=latency,
+            detail=reply.text[:300],
+            checked_at=now,
         )
 
     async def check(self) -> CheckResult:

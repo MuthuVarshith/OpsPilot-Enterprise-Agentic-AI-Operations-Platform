@@ -25,7 +25,9 @@ class KnowledgeDocument(UUIDPrimaryKey, Timestamps, Base):
     page_count: Mapped[int | None]
     uploaded_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     extra: Mapped[dict[str, Any]] = mapped_column(default=dict)
-    chunks: Mapped[list[DocumentChunk]] = relationship(back_populates="document", order_by="DocumentChunk.position")
+    chunks: Mapped[list[DocumentChunk]] = relationship(
+        back_populates="document", order_by="DocumentChunk.position", passive_deletes="all"
+    )
 
     __table_args__ = (
         one_of("category", DocumentCategory),
@@ -66,13 +68,20 @@ class EmbeddingIndex(UUIDPrimaryKey, CreatedAt, Base):
     __table_args__ = (
         CheckConstraint("status IN ('building', 'active', 'retired')", name="status_valid"),
         UniqueConstraint("model", "pipeline_version"),
-        Index("uq_embedding_indexes_one_active", "status", unique=True, postgresql_where=text("status = 'active'")),
+        Index(
+            "uq_embedding_indexes_one_active",
+            "status",
+            unique=True,
+            postgresql_where=text("status = 'active'"),
+        ),
     )
 
 
 class ChunkEmbedding(CreatedAt, Base):
     __tablename__ = "chunk_embeddings"
-    chunk_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("document_chunks.id", ondelete="CASCADE"), primary_key=True)
+    chunk_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("document_chunks.id", ondelete="CASCADE"), primary_key=True
+    )
     index_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("embedding_indexes.id", ondelete="CASCADE"), primary_key=True, index=True
     )

@@ -5,13 +5,30 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import (
-    BigInteger, CheckConstraint, Column, ForeignKey, Identity, Index, String, Table, Text, UniqueConstraint, text,
+    BigInteger,
+    CheckConstraint,
+    Column,
+    ForeignKey,
+    Identity,
+    Index,
+    String,
+    Table,
+    Text,
+    UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, CreatedAt, Timestamps, UUIDPrimaryKey, one_of, utcnow
 from app.models.enums import (
-    ApprovalStatus, DataMode, EvidenceKind, ExecutionStatus, HypothesisStatus, PlanStatus, Risk, WorkflowStatus,
+    ApprovalStatus,
+    DataMode,
+    EvidenceKind,
+    ExecutionStatus,
+    HypothesisStatus,
+    PlanStatus,
+    Risk,
+    WorkflowStatus,
 )
 from app.models.identity import User
 from app.models.incidents import Incident
@@ -20,7 +37,9 @@ from app.models.incidents import Incident
 class Workflow(UUIDPrimaryKey, Timestamps, Base):
     __tablename__ = "workflows"
     incident_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("incidents.id", ondelete="CASCADE"), index=True)
-    requested_by_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
+    requested_by_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), index=True
+    )
     status: Mapped[str] = mapped_column(String(30), default=WorkflowStatus.QUEUED, index=True)
     status_reason: Mapped[str | None] = mapped_column(Text)
     current_node: Mapped[str | None] = mapped_column(String(60))
@@ -43,7 +62,9 @@ class Workflow(UUIDPrimaryKey, Timestamps, Base):
         one_of("status", WorkflowStatus),
         # One live investigation per incident, enforced by the database and not only by the service.
         Index(
-            "uq_workflows_one_active_per_incident", "incident_id", unique=True,
+            "uq_workflows_one_active_per_incident",
+            "incident_id",
+            unique=True,
             postgresql_where=text("status IN ('queued', 'running', 'waiting_approval', 'paused')"),
         ),
     )
@@ -91,7 +112,9 @@ class AgentExecution(UUIDPrimaryKey, Base):
 
 class LLMCall(UUIDPrimaryKey, CreatedAt, Base):
     __tablename__ = "llm_calls"
-    workflow_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("workflows.id", ondelete="CASCADE"), index=True)
+    workflow_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("workflows.id", ondelete="CASCADE"), index=True
+    )
     agent_execution_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("agent_executions.id", ondelete="CASCADE"), index=True
     )
@@ -174,8 +197,12 @@ hypothesis_evidence = Table(
 class InvestigationEvidence(UUIDPrimaryKey, CreatedAt, Base):
     __tablename__ = "investigation_evidence"
     workflow_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workflows.id", ondelete="CASCADE"))
-    agent_execution_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("agent_executions.id", ondelete="SET NULL"))
-    tool_execution_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tool_executions.id", ondelete="CASCADE"), index=True)
+    agent_execution_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("agent_executions.id", ondelete="SET NULL")
+    )
+    tool_execution_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tool_executions.id", ondelete="CASCADE"), index=True
+    )
     chunk_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("document_chunks.id", ondelete="SET NULL"))
     ref: Mapped[str] = mapped_column(String(20))
     kind: Mapped[str] = mapped_column(String(20))
@@ -208,7 +235,9 @@ class RootCauseHypothesis(UUIDPrimaryKey, CreatedAt, Base):
 class RemediationPlan(UUIDPrimaryKey, CreatedAt, Base):
     __tablename__ = "remediation_plans"
     workflow_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workflows.id", ondelete="CASCADE"))
-    hypothesis_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("root_cause_hypotheses.id", ondelete="SET NULL"))
+    hypothesis_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("root_cause_hypotheses.id", ondelete="SET NULL")
+    )
     attempt: Mapped[int]
     summary: Mapped[str] = mapped_column(Text)
     risk_summary: Mapped[str] = mapped_column(Text)
@@ -216,7 +245,9 @@ class RemediationPlan(UUIDPrimaryKey, CreatedAt, Base):
     prerequisites: Mapped[list[str]]
     manual_steps: Mapped[list[str]]
     status: Mapped[str] = mapped_column(String(20), default=PlanStatus.PROPOSED)
-    actions: Mapped[list[RemediationAction]] = relationship(lazy="selectin", order_by="RemediationAction.position")
+    actions: Mapped[list[RemediationAction]] = relationship(
+        lazy="selectin", order_by="RemediationAction.position"
+    )
 
     __table_args__ = (one_of("status", PlanStatus), UniqueConstraint("workflow_id", "attempt"))
 
@@ -236,7 +267,9 @@ class RemediationAction(UUIDPrimaryKey, Base):
 class ApprovalRequest(UUIDPrimaryKey, CreatedAt, Base):
     __tablename__ = "approval_requests"
     workflow_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workflows.id", ondelete="CASCADE"), index=True)
-    action_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("remediation_actions.id", ondelete="CASCADE"), unique=True)
+    action_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("remediation_actions.id", ondelete="CASCADE"), unique=True
+    )
     requested_by_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
     tool_name: Mapped[str] = mapped_column(String(80))
     arguments: Mapped[dict[str, Any]]
@@ -257,7 +290,9 @@ class ApprovalRequest(UUIDPrimaryKey, CreatedAt, Base):
 
 class ApprovalDecision(UUIDPrimaryKey, CreatedAt, Base):
     __tablename__ = "approval_decisions"
-    request_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("approval_requests.id", ondelete="CASCADE"), unique=True)
+    request_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("approval_requests.id", ondelete="CASCADE"), unique=True
+    )
     decided_by_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
     approved: Mapped[bool]
     comment: Mapped[str | None] = mapped_column(Text)

@@ -29,7 +29,10 @@ class StepTimeoutError(Exception):
 
 
 def after_plan(state: WorkflowState) -> list[Send]:
-    return [Send(t["agent"], {**state, "objective": t["objective"], "findings": []}) for t in state["plan"]["tasks"]]
+    return [
+        Send(t["agent"], {**state, "objective": t["objective"], "findings": []})
+        for t in state["plan"]["tasks"]
+    ]
 
 
 def after_root_cause(state: WorkflowState) -> str:
@@ -50,7 +53,11 @@ def after_verify(max_attempts: int, state: WorkflowState) -> str:
 
 
 def build_graph(
-    nodes: WorkflowNodes, settings: Settings, db: Database, events: EventBus, checkpointer: BaseCheckpointSaver[Any]
+    nodes: WorkflowNodes,
+    settings: Settings,
+    db: Database,
+    events: EventBus,
+    checkpointer: BaseCheckpointSaver[Any],
 ) -> CompiledStateGraph[Any, Any, Any, Any]:
     graph = StateGraph(WorkflowState)
 
@@ -65,13 +72,17 @@ def build_graph(
                     result = await fn(state)
             except TimeoutError as exc:
                 if limit.expired():
-                    raise StepTimeoutError(f"The step '{name}' took longer than {settings.node_timeout_seconds:g} seconds") from exc
+                    raise StepTimeoutError(
+                        f"The step '{name}' took longer than {settings.node_timeout_seconds:g} seconds"
+                    ) from exc
                 raise
             await events.emit(workflow_id, "step.finished", step=name)
             return result
 
         # Model and tool failures have their own retry rules. This one covers a dropped database connection.
-        policy = RetryPolicy(max_attempts=3, initial_interval=0.5, retry_on=(OperationalError, InterfaceError))
+        policy = RetryPolicy(
+            max_attempts=3, initial_interval=0.5, retry_on=(OperationalError, InterfaceError)
+        )
         graph.add_node(name, run, retry_policy=policy)
 
     step("intake", nodes.intake)
@@ -101,7 +112,9 @@ def build_graph(
     graph.add_conditional_edges("approval", after_approval, ["baseline", "incident_update"])
     graph.add_edge("baseline", "execute")
     graph.add_edge("execute", "verify")
-    graph.add_conditional_edges("verify", partial(after_verify, settings.max_remediation_attempts), ["root_cause", "incident_update"])
+    graph.add_conditional_edges(
+        "verify", partial(after_verify, settings.max_remediation_attempts), ["root_cause", "incident_update"]
+    )
     graph.add_edge("incident_update", "report")
     graph.add_edge("report", END)
     return graph.compile(checkpointer=checkpointer, name="incident-response")

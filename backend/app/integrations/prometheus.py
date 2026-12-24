@@ -8,7 +8,7 @@ import httpx
 
 from app.core.config import Settings
 from app.core.errors import IntegrationError, NotConfiguredError
-from app.integrations.base import CheckResult, MetricSeries, MetricsAdapter, MetricSummary
+from app.integrations.base import CheckResult, MetricsAdapter, MetricSeries, MetricSummary
 from app.integrations.http import request_json
 from app.models.enums import DataMode
 
@@ -36,9 +36,14 @@ class PrometheusMetrics(MetricsAdapter):
         self._queries = settings.prometheus_queries or DEFAULT_QUERIES
         self._http = httpx.AsyncClient(base_url=settings.prometheus_url, timeout=20, transport=transport)
 
-    async def _range(self, promql: str, start: datetime, end: datetime, step: int) -> list[tuple[float, float]]:
+    async def _range(
+        self, promql: str, start: datetime, end: datetime, step: int
+    ) -> list[tuple[float, float]]:
         data = await request_json(
-            self._http, "Prometheus", "GET", "/api/v1/query_range",
+            self._http,
+            "Prometheus",
+            "GET",
+            "/api/v1/query_range",
             params={"query": promql, "start": start.timestamp(), "end": end.timestamp(), "step": step},
         )
         result = data["data"]["result"]
@@ -59,7 +64,10 @@ class PrometheusMetrics(MetricsAdapter):
                 continue
             numbers = [v for _, v in values]
             summary[name] = MetricSummary(
-                first=numbers[0], last=numbers[-1], min=min(numbers), max=max(numbers),
+                first=numbers[0],
+                last=numbers[-1],
+                min=min(numbers),
+                max=max(numbers),
                 avg=round(sum(numbers) / len(numbers), 2),
             )
             for t, v in values:

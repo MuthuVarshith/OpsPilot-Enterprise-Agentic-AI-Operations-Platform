@@ -32,5 +32,7 @@ def span(name: str, **attributes: Any) -> Iterator[trace.Span]:
     with _tracer.start_as_current_span(name) as current:
         for key, value in attributes.items():
             if value is not None:
-                current.set_attribute(f"opspilot.{key}", value if isinstance(value, str | int | float | bool) else str(value))
+                current.set_attribute(
+                    f"opspilot.{key}", value if isinstance(value, str | int | float | bool) else str(value)
+                )
         yield current

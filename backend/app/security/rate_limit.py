@@ -17,6 +17,11 @@ class RateLimiter:
         now = int(time.time())
         key = f"rate:{bucket}:{now // window}"
         async with self._redis.pipeline(transaction=True) as pipe:
-            count, _ = await pipe.incr(key).expire(key, window * 2).execute()
+            pipe.incr(key)
+            pipe.expire(key, window * 2)
+            count, _ = await pipe.execute()
         if count > limit:
-            raise RateLimitedError("Too many requests. Wait a moment and try again", details={"retry_after": window - now % window})
+            raise RateLimitedError(
+                "Too many requests. Wait a moment and try again",
+                details={"retry_after": window - now % window},
+            )

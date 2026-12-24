@@ -14,7 +14,9 @@ async def request_json(client: httpx.AsyncClient, system: str, method: str, url:
     except httpx.TimeoutException as exc:
         raise IntegrationError(f"{system} did not answer in time", transient=True, code="timeout") from exc
     except httpx.HTTPError as exc:
-        raise IntegrationError(f"Cannot reach {system}: {type(exc).__name__}", transient=True, code="unreachable") from exc
+        raise IntegrationError(
+            f"Cannot reach {system}: {type(exc).__name__}", transient=True, code="unreachable"
+        ) from exc
     if reply.status_code >= 400:
         try:
             body = reply.json()
@@ -23,7 +25,8 @@ async def request_json(client: httpx.AsyncClient, system: str, method: str, url:
             message = reply.text
         raise IntegrationError(
             f"{system} answered {reply.status_code}: {str(message)[:300]}",
-            transient=reply.status_code in (408, 429, 500, 502, 503, 504), code=f"http_{reply.status_code}",
+            transient=reply.status_code in (408, 429, 500, 502, 503, 504),
+            code=f"http_{reply.status_code}",
         )
     if not reply.content:
         return None

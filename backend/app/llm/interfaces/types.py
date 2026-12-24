@@ -63,8 +63,11 @@ class LLMResponse:
 
     def as_message(self) -> Message:
         return Message(
-            role="assistant", content=self.text, tool_calls=self.tool_calls,
-            provider=self.provider, provider_state=self.provider_state,
+            role="assistant",
+            content=self.text,
+            tool_calls=self.tool_calls,
+            provider=self.provider,
+            provider_state=self.provider_state,
         )
 
 
@@ -137,7 +140,9 @@ class LLMProvider(ABC):
     async def generate(self, request: LLMRequest) -> LLMResponse: ...
 
     @abstractmethod
-    async def generate_structured[T: BaseModel](self, request: LLMRequest, schema: type[T]) -> StructuredResponse[T]: ...
+    async def generate_structured[T: BaseModel](
+        self, request: LLMRequest, schema: type[T]
+    ) -> StructuredResponse[T]: ...
 
     @abstractmethod
     async def generate_with_tools(self, request: LLMRequest, tools: list[ToolSchema]) -> LLMResponse: ...

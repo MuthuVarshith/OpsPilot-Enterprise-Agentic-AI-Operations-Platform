@@ -51,7 +51,9 @@ class AuditEvent(UUIDPrimaryKey, CreatedAt, Base):
     """Append-only. A database trigger rejects updates and deletes."""
 
     __tablename__ = "audit_events"
-    actor_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), index=True
+    )
     actor_label: Mapped[str] = mapped_column(String(200))
     action: Mapped[str] = mapped_column(String(100), index=True)
     outcome: Mapped[str] = mapped_column(String(20))

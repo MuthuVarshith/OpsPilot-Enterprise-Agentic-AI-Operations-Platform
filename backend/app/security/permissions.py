@@ -25,11 +25,23 @@ PERMISSIONS: dict[str, str] = {
 }
 
 _VIEWER = {
-    "incidents:read", "approvals:read", "knowledge:read", "integrations:read", "tools:observe", "tools:infrastructure",
+    "incidents:read",
+    "approvals:read",
+    "knowledge:read",
+    "integrations:read",
+    "tools:observe",
+    "tools:infrastructure",
 }
 _OPERATOR = _VIEWER | {
-    "incidents:write", "workflows:run", "approvals:decide", "knowledge:write", "audit:read",
-    "actions:restart", "actions:rollback", "actions:configure", "actions:scale",
+    "incidents:write",
+    "workflows:run",
+    "approvals:decide",
+    "knowledge:write",
+    "audit:read",
+    "actions:restart",
+    "actions:rollback",
+    "actions:configure",
+    "actions:scale",
 }
 
 ROLES: dict[RoleName, tuple[str, set[str]]] = {

@@ -12,10 +12,14 @@ Investigator = Literal["log_agent", "infra_agent", "knowledge_agent"]
 
 
 class TriageReport(BaseModel):
-    summary: str = Field(description="One or two sentences on what is happening, using only what the ticket says")
+    summary: str = Field(
+        description="One or two sentences on what is happening, using only what the ticket says"
+    )
     severity: Severity
     severity_reason: str
-    service: str | None = Field(description="Exact name from the service catalogue, or null if the ticket does not point to one")
+    service: str | None = Field(
+        description="Exact name from the service catalogue, or null if the ticket does not point to one"
+    )
     environment: str | None = Field(description="Such as production or staging, or null if not stated")
     incident_type: IncidentType
     symptoms: list[str]
@@ -35,7 +39,9 @@ class InvestigationPlan(BaseModel):
 class Finding(BaseModel):
     statement: str = Field(description="What this shows, in one sentence")
     tool_ref: str = Field(description="The ref of the tool result it comes from, such as T3")
-    excerpt: str | None = Field(description="Text copied character for character from that tool result, or null")
+    excerpt: str | None = Field(
+        description="Text copied character for character from that tool result, or null"
+    )
 
 
 class Findings(BaseModel):
@@ -46,7 +52,9 @@ class Findings(BaseModel):
 
 class Hypothesis(BaseModel):
     title: str = Field(description="The cause in one short sentence")
-    explanation: str = Field(description="How this cause leads to the symptoms, and how the events line up in time")
+    explanation: str = Field(
+        description="How this cause leads to the symptoms, and how the events line up in time"
+    )
     confidence: float = Field(ge=0, le=1)
     supporting: list[str] = Field(description="Evidence refs, such as E1")
     contradicting: list[str] = Field(description="Evidence refs that speak against it")

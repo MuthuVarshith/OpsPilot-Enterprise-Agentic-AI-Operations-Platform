@@ -101,7 +101,9 @@ class Settings(BaseSettings):
         secret = self.jwt_secret.get_secret_value()
         if self.environment == "production":
             if secret == DEV_JWT_SECRET or len(secret) < 32:
-                raise ValueError("JWT_SECRET must be set to a random value of at least 32 characters in production")
+                raise ValueError(
+                    "JWT_SECRET must be set to a random value of at least 32 characters in production"
+                )
             if not self.cookie_secure:
                 raise ValueError("COOKIE_SECURE must be true in production")
         return self

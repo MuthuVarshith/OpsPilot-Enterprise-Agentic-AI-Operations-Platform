@@ -45,7 +45,9 @@ class IntegrationError(AppError):
 
     status, code = 502, "integration_error"
 
-    def __init__(self, message: str, *, transient: bool = False, code: str | None = None, details: Any = None) -> None:
+    def __init__(
+        self, message: str, *, transient: bool = False, code: str | None = None, details: Any = None
+    ) -> None:
         super().__init__(message, code=code, details=details)
         self.transient = transient
 

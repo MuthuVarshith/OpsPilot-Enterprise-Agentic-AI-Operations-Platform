@@ -14,8 +14,20 @@ from pydantic import BaseModel
 from app.core.config import Settings
 from app.llm.interfaces.parsing import inline_refs, parse_model
 from app.llm.interfaces.types import (
-    HealthStatus, InvalidOutputError, LLMConfigurationError, LLMProvider, LLMRequest, LLMResponse, Message, ModelInfo,
-    RateLimitError, StructuredResponse, ToolCall, ToolSchema, TransientLLMError, Usage,
+    HealthStatus,
+    InvalidOutputError,
+    LLMConfigurationError,
+    LLMProvider,
+    LLMRequest,
+    LLMResponse,
+    Message,
+    ModelInfo,
+    RateLimitError,
+    StructuredResponse,
+    ToolCall,
+    ToolSchema,
+    TransientLLMError,
+    Usage,
 )
 
 # Documented placeholder for function calls that did not come from Gemini, for example after a provider switch.
@@ -48,8 +60,11 @@ class GeminiProvider(LLMProvider):
         if self.model.startswith("gemini-3"):
             thinking = types.ThinkingConfig(thinking_level=types.ThinkingLevel(self._thinking_level.upper()))
         return types.GenerateContentConfig(
-            system_instruction=request.system, max_output_tokens=request.max_output_tokens, thinking_config=thinking,
-            automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True), **extra,
+            system_instruction=request.system,
+            max_output_tokens=request.max_output_tokens,
+            thinking_config=thinking,
+            automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+            **extra,
         )
 
     @staticmethod
@@ -62,17 +77,26 @@ class GeminiProvider(LLMProvider):
                     continue
                 parts = [types.Part(text=m.content)] if m.content else []
                 for i, call in enumerate(m.tool_calls):
-                    parts.append(types.Part(
-                        function_call=types.FunctionCall(id=call.id, name=call.name, args=call.arguments),
-                        thought_signature=_FOREIGN_SIGNATURE if i == 0 else None,
-                    ))
+                    parts.append(
+                        types.Part(
+                            function_call=types.FunctionCall(id=call.id, name=call.name, args=call.arguments),
+                            thought_signature=_FOREIGN_SIGNATURE if i == 0 else None,
+                        )
+                    )
                 contents.append(types.Content(role="model", parts=parts or [types.Part(text="(no text)")]))
             elif m.role == "tool":
-                part = types.Part(function_response=types.FunctionResponse(
-                    id=m.tool_call_id, name=m.tool_name, response={"result": m.content}
-                ))
+                part = types.Part(
+                    function_response=types.FunctionResponse(
+                        id=m.tool_call_id, name=m.tool_name, response={"result": m.content}
+                    )
+                )
                 # Results of parallel calls must arrive together in one turn.
-                if contents and contents[-1].role == "user" and contents[-1].parts and contents[-1].parts[0].function_response:
+                if (
+                    contents
+                    and contents[-1].role == "user"
+                    and contents[-1].parts
+                    and contents[-1].parts[0].function_response
+                ):
                     contents[-1].parts.append(part)
                 else:
                     contents.append(types.Content(role="user", parts=[part]))
@@ -83,7 +107,9 @@ class GeminiProvider(LLMProvider):
     async def _call(self, request: LLMRequest, config: types.GenerateContentConfig) -> LLMResponse:
         try:
             result = await self._client.aio.models.generate_content(
-                model=self.model, contents=self._contents(request.messages), config=config  # type: ignore[arg-type]
+                model=self.model,
+                contents=self._contents(request.messages),
+                config=config,  # type: ignore[arg-type]
             )
         except errors.APIError as exc:
             raise self._translate(exc) from exc
@@ -102,10 +128,17 @@ class GeminiProvider(LLMProvider):
             output = (usage.candidates_token_count or 0) + (usage.thoughts_token_count or 0)
         return LLMResponse(
             text="".join(p.text for p in parts if p.text and not p.thought),
-            provider=self.name, model=self.model, provider_state=content,
+            provider=self.name,
+            model=self.model,
+            provider_state=content,
             tool_calls=[
-                ToolCall(p.function_call.id or f"call_{i}", p.function_call.name or "", dict(p.function_call.args or {}))
-                for i, p in enumerate(parts) if p.function_call
+                ToolCall(
+                    p.function_call.id or f"call_{i}",
+                    p.function_call.name or "",
+                    dict(p.function_call.args or {}),
+                )
+                for i, p in enumerate(parts)
+                if p.function_call
             ],
             usage=Usage(usage.prompt_token_count if usage else None, output),
         )
@@ -117,7 +150,9 @@ class GeminiProvider(LLMProvider):
             details = str(exc.details)
             retry = re.search(r"'retryDelay':\s*'([\d.]+)s'", details)
             seconds = float(retry.group(1)) if retry else _retry_after(getattr(exc.response, "headers", None))
-            return RateLimitError(message, seconds, exhausted="PerDay" in details or "prepayment" in details.lower())
+            return RateLimitError(
+                message, seconds, exhausted="PerDay" in details or "prepayment" in details.lower()
+            )
         if exc.code in (408, 500, 502, 503, 504):
             return TransientLLMError(message, _retry_after(getattr(exc.response, "headers", None)))
         return LLMConfigurationError(message)
@@ -125,9 +160,13 @@ class GeminiProvider(LLMProvider):
     async def generate(self, request: LLMRequest) -> LLMResponse:
         return await self._call(request, self._config(request))
 
-    async def generate_structured[T: BaseModel](self, request: LLMRequest, schema: type[T]) -> StructuredResponse[T]:
+    async def generate_structured[T: BaseModel](
+        self, request: LLMRequest, schema: type[T]
+    ) -> StructuredResponse[T]:
         config = self._config(
-            request, response_mime_type="application/json", response_json_schema=inline_refs(schema.model_json_schema())
+            request,
+            response_mime_type="application/json",
+            response_json_schema=inline_refs(schema.model_json_schema()),
         )
         response = await self._call(request, config)
         return StructuredResponse(parse_model(response.text, schema), response)
@@ -139,7 +178,9 @@ class GeminiProvider(LLMProvider):
             )
             for t in tools
         ]
-        return await self._call(request, self._config(request, tools=[types.Tool(function_declarations=declarations)]))
+        return await self._call(
+            request, self._config(request, tools=[types.Tool(function_declarations=declarations)])
+        )
 
     async def health_check(self) -> HealthStatus:
         """Reads model metadata, which does not use up generation quota."""
@@ -153,7 +194,9 @@ class GeminiProvider(LLMProvider):
         return HealthStatus(True, f"{self.model} is available", int((time.monotonic() - started) * 1000))
 
     def get_model_info(self) -> ModelInfo:
-        return ModelInfo(self.name, self.model, False, 1_048_576, True, True, False, "Gemini Developer API, free tier")
+        return ModelInfo(
+            self.name, self.model, False, 1_048_576, True, True, False, "Gemini Developer API, free tier"
+        )
 
 
 def _retry_after(headers: Any) -> float | None:

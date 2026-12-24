@@ -30,14 +30,25 @@ class AgentRunner:
     """Runs one agent, and records when it ran, what it returned and whether a mock was behind it."""
 
     def __init__(
-        self, settings: Settings, db: Database, llm: LLMRouter, executor: ToolExecutor, events: EventBus, deps: ToolDeps
+        self,
+        settings: Settings,
+        db: Database,
+        llm: LLMRouter,
+        executor: ToolExecutor,
+        events: EventBus,
+        deps: ToolDeps,
     ) -> None:
         self._settings, self._db, self._llm, self._executor = settings, db, llm, executor
         self._events, self._deps = events, deps
 
     async def run[T](
-        self, agent_name: str, workflow_id: uuid.UUID, principal: Principal, round_: int,
-        work: Callable[[AgentRun], Awaitable[T]], summarise: Callable[[T], str],
+        self,
+        agent_name: str,
+        workflow_id: uuid.UUID,
+        principal: Principal,
+        round_: int,
+        work: Callable[[AgentRun], Awaitable[T]],
+        summarise: Callable[[T], str],
     ) -> tuple[T, Toolbox]:
         agent = AGENTS[agent_name]
         async with self._db.session() as s:
@@ -56,7 +67,9 @@ class AgentRunner:
         status, error, summary, output = ExecutionStatus.SUCCEEDED, None, None, None
         try:
             with (
-                structlog.contextvars.bound_contextvars(agent=agent_name, agent_execution_id=str(execution.id)),
+                structlog.contextvars.bound_contextvars(
+                    agent=agent_name, agent_execution_id=str(execution.id)
+                ),
                 span("agent.run", agent=agent_name, workflow_id=workflow_id, round=round_),
             ):
                 result = await work(AgentRun(self._llm, toolbox, self._settings.agent_max_steps, note))
@@ -72,19 +85,55 @@ class AgentRunner:
         finally:
             call_scope.reset(token)
             duration = int((time.monotonic() - started) * 1000)
-            await asyncio.shield(self._finish(execution.id, workflow_id, agent_name, status, summary, output, error, scope.mocked, duration))
+            await asyncio.shield(
+                self._finish(
+                    execution.id,
+                    workflow_id,
+                    agent_name,
+                    status,
+                    summary,
+                    output,
+                    error,
+                    scope.mocked,
+                    duration,
+                )
+            )
 
     async def _finish(
-        self, execution_id: uuid.UUID, workflow_id: uuid.UUID, agent: str, status: ExecutionStatus, summary: str | None,
-        output: dict[str, Any] | None, error: str | None, mocked: bool, duration: int,
+        self,
+        execution_id: uuid.UUID,
+        workflow_id: uuid.UUID,
+        agent: str,
+        status: ExecutionStatus,
+        summary: str | None,
+        output: dict[str, Any] | None,
+        error: str | None,
+        mocked: bool,
+        duration: int,
     ) -> None:
         async with self._db.session() as s:
-            await s.execute(update(AgentExecution).where(AgentExecution.id == execution_id).values(
-                status=status, summary=redact(summary), output=redact(output), error=redact(error), mocked=mocked,
-                finished_at=utcnow(), duration_ms=duration,
-            ))
+            await s.execute(
+                update(AgentExecution)
+                .where(AgentExecution.id == execution_id)
+                .values(
+                    status=status,
+                    summary=redact(summary),
+                    output=redact(output),
+                    error=redact(error),
+                    mocked=mocked,
+                    finished_at=utcnow(),
+                    duration_ms=duration,
+                )
+            )
         await self._events.emit(
-            workflow_id, "agent.finished", agent, status=status, summary=summary, error=error, mocked=mocked, duration_ms=duration
+            workflow_id,
+            "agent.finished",
+            agent,
+            status=status,
+            summary=summary,
+            error=error,
+            mocked=mocked,
+            duration_ms=duration,
         )
 
 

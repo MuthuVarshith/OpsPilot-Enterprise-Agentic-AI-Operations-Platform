@@ -39,7 +39,11 @@ def inline_refs(schema: dict[str, Any]) -> dict[str, Any]:
         if isinstance(node, dict):
             if "$ref" in node:
                 return walk(defs[node["$ref"].split("/")[-1]])
-            return {k: walk(v) for k, v in node.items() if k not in ("$defs", "title", "default") or isinstance(v, dict) and k == "title"}
+            return {
+                k: walk(v)
+                for k, v in node.items()
+                if k not in ("$defs", "title", "default") or (isinstance(v, dict) and k == "title")
+            }
         if isinstance(node, list):
             return [walk(v) for v in node]
         return node

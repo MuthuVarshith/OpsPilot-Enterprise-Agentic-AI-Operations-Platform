@@ -43,13 +43,24 @@ class TokenService:
 
     def _encode(self, user_id: uuid.UUID, kind: str, lifetime: timedelta, jti: str) -> str:
         now = datetime.now(UTC)
-        claims = {"iss": _ISSUER, "sub": str(user_id), "typ": kind, "jti": jti, "iat": now, "exp": now + lifetime}
+        claims = {
+            "iss": _ISSUER,
+            "sub": str(user_id),
+            "typ": kind,
+            "jti": jti,
+            "iat": now,
+            "exp": now + lifetime,
+        }
         return jwt.encode(claims, self._secret, algorithm="HS256")
 
     def _decode(self, token: str, kind: str) -> tuple[uuid.UUID, str]:
         try:
             claims = jwt.decode(
-                token, self._secret, algorithms=["HS256"], issuer=_ISSUER, options={"require": ["exp", "sub", "typ", "jti"]}
+                token,
+                self._secret,
+                algorithms=["HS256"],
+                issuer=_ISSUER,
+                options={"require": ["exp", "sub", "typ", "jti"]},
             )
             if claims["typ"] != kind:
                 raise AuthenticationError("Wrong kind of token")
@@ -58,7 +69,9 @@ class TokenService:
             raise AuthenticationError("Your session is not valid. Sign in again") from exc
 
     def access_token(self, user_id: uuid.UUID) -> tuple[str, int]:
-        return self._encode(user_id, "access", self._access, uuid.uuid4().hex), int(self._access.total_seconds())
+        return self._encode(user_id, "access", self._access, uuid.uuid4().hex), int(
+            self._access.total_seconds()
+        )
 
     def read_access(self, token: str) -> uuid.UUID:
         return self._decode(token, "access")[0]

@@ -30,7 +30,7 @@ dependencies = [
 embeddings = ["sentence-transformers>=3"]
 
 [dependency-groups]
-dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.6", "mypy>=1.11", "reportlab>=4", "respx>=0.21"]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "pytest-xdist>=3.6", "ruff>=0.6", "mypy>=1.11", "reportlab>=4", "respx>=0.21"]
 
 [tool.setuptools]
 packages = []
@@ -44,13 +44,13 @@ pythonpath = [".", "../infra/demo-lab"]
 filterwarnings = ["ignore::DeprecationWarning"]
 
 [tool.ruff]
-line-length = 125
+line-length = 110
 target-version = "py312"
 src = [".", "../infra/demo-lab"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "ASYNC", "S", "RUF"]
-ignore = ["B008", "S101", "S311", "RUF001", "RUF012"]
+ignore = ["E501", "E731", "RUF059", "B008", "S101", "S311", "RUF001", "RUF012"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S"]

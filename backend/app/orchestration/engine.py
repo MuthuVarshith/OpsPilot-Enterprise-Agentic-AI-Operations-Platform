@@ -35,7 +35,13 @@ class WorkflowTimeoutError(Exception):
 
 
 class WorkflowEngine:
-    def __init__(self, settings: Settings, db: Database, events: EventBus, graph: CompiledStateGraph[Any, Any, Any, Any]) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        db: Database,
+        events: EventBus,
+        graph: CompiledStateGraph[Any, Any, Any, Any],
+    ) -> None:
         self._settings, self._db, self._events, self._graph = settings, db, events, graph
         self.runner_id = uuid.uuid4().hex
         self._slots = asyncio.Semaphore(settings.max_concurrent_workflows)
@@ -80,18 +86,39 @@ class WorkflowEngine:
 
     async def _cancel_idle(self, workflow_id: uuid.UUID) -> None:
         async with self._db.session() as s:
-            changed = await s.scalar(update(Workflow).where(
-                Workflow.id == workflow_id, Workflow.runner_id.is_(None), Workflow.status.in_(ACTIVE_WORKFLOW)
-            ).values(status=WorkflowStatus.CANCELLED, status_reason="Cancelled by a person", finished_at=utcnow())
-                .returning(Workflow.incident_id))
+            changed = await s.scalar(
+                update(Workflow)
+                .where(
+                    Workflow.id == workflow_id,
+                    Workflow.runner_id.is_(None),
+                    Workflow.status.in_(ACTIVE_WORKFLOW),
+                )
+                .values(
+                    status=WorkflowStatus.CANCELLED,
+                    status_reason="Cancelled by a person",
+                    finished_at=utcnow(),
+                )
+                .returning(Workflow.incident_id)
+            )
             if changed is None:
                 return
-            await s.execute(update(ApprovalRequest).where(
-                ApprovalRequest.workflow_id == workflow_id,
-                ApprovalRequest.status.in_([ApprovalStatus.PENDING, ApprovalStatus.APPROVED]),
-            ).values(status=ApprovalStatus.CANCELLED))
+            await s.execute(
+                update(ApprovalRequest)
+                .where(
+                    ApprovalRequest.workflow_id == workflow_id,
+                    ApprovalRequest.status.in_([ApprovalStatus.PENDING, ApprovalStatus.APPROVED]),
+                )
+                .values(status=ApprovalStatus.CANCELLED)
+            )
             await s.execute(update(Incident).where(Incident.id == changed).values(status=IncidentStatus.OPEN))
-            record_audit(s, actor=None, action="workflow.cancelled", resource_type="workflow", resource_id=workflow_id, workflow_id=workflow_id)
+            record_audit(
+                s,
+                actor=None,
+                action="workflow.cancelled",
+                resource_type="workflow",
+                resource_id=workflow_id,
+                workflow_id=workflow_id,
+            )
         await self._events.emit(workflow_id, "workflow.status", status=WorkflowStatus.CANCELLED)
 
     # -- running -----------------------------------------------------------------------------------------------
@@ -99,11 +126,25 @@ class WorkflowEngine:
     async def _claim(self, workflow_id: uuid.UUID) -> Workflow | None:
         now = utcnow()
         async with self._db.session() as s:
-            claimed = await s.scalar(update(Workflow).where(
-                Workflow.id == workflow_id, Workflow.status.in_(ACTIVE_WORKFLOW), Workflow.cancel_requested.is_(False),
-                or_(Workflow.runner_id.is_(None), Workflow.heartbeat_at < now - timedelta(seconds=self._settings.lease_seconds)),
-            ).values(runner_id=self.runner_id, heartbeat_at=now, status=WorkflowStatus.RUNNING, status_reason=None)
-                .returning(Workflow.id))
+            claimed = await s.scalar(
+                update(Workflow)
+                .where(
+                    Workflow.id == workflow_id,
+                    Workflow.status.in_(ACTIVE_WORKFLOW),
+                    Workflow.cancel_requested.is_(False),
+                    or_(
+                        Workflow.runner_id.is_(None),
+                        Workflow.heartbeat_at < now - timedelta(seconds=self._settings.lease_seconds),
+                    ),
+                )
+                .values(
+                    runner_id=self.runner_id,
+                    heartbeat_at=now,
+                    status=WorkflowStatus.RUNNING,
+                    status_reason=None,
+                )
+                .returning(Workflow.id)
+            )
             if claimed is None:
                 return None
             workflow = await s.get_one(Workflow, workflow_id, populate_existing=True)
@@ -114,8 +155,12 @@ class WorkflowEngine:
         while True:
             await asyncio.sleep(self._settings.lease_seconds / 4)
             async with self._db.session() as s:
-                cancel = await s.scalar(update(Workflow).where(Workflow.id == workflow_id, Workflow.runner_id == self.runner_id)
-                                        .values(heartbeat_at=utcnow()).returning(Workflow.cancel_requested))
+                cancel = await s.scalar(
+                    update(Workflow)
+                    .where(Workflow.id == workflow_id, Workflow.runner_id == self.runner_id)
+                    .values(heartbeat_at=utcnow())
+                    .returning(Workflow.cancel_requested)
+                )
             if cancel is None or cancel:  # someone else took over, or a person cancelled
                 if cancel:
                     self._cancelled.add(workflow_id)
@@ -148,14 +193,18 @@ class WorkflowEngine:
                     if workflow_id in self._cancelled:
                         status = WorkflowStatus.PAUSED  # `_cancel_idle` makes it final below
                     else:
-                        status = None  # the process is stopping: leave it as running, so another one takes over
+                        status = (
+                            None  # the process is stopping: leave it as running, so another one takes over
+                        )
                         raise
                 except Exception as exc:
                     log.exception("workflow_failed")
                     reason = f"{type(exc).__name__}: {exc}"[:1000]
                 finally:
                     heartbeat.cancel()
-                    await asyncio.shield(self._release(workflow_id, status, reason, time.monotonic() - started))
+                    await asyncio.shield(
+                        self._release(workflow_id, status, reason, time.monotonic() - started)
+                    )
         if workflow_id in self._cancelled:
             self._cancelled.discard(workflow_id)
             await self._cancel_idle(workflow_id)
@@ -173,37 +222,57 @@ class WorkflowEngine:
             return WorkflowStatus.COMPLETED
         left = self._settings.workflow_timeout_seconds - used
         if left <= 0:
-            raise WorkflowTimeoutError(f"The workflow used up its {self._settings.workflow_timeout_seconds:g} seconds of working time")
+            raise WorkflowTimeoutError(
+                f"The workflow used up its {self._settings.workflow_timeout_seconds:g} seconds of working time"
+            )
         try:
             async with asyncio.timeout(left) as limit:
-                async for checkpoint in self._graph.astream(entry, config, stream_mode="checkpoints", durability="sync"):
+                async for checkpoint in self._graph.astream(
+                    entry, config, stream_mode="checkpoints", durability="sync"
+                ):
                     await self._index_checkpoint(workflow_id, checkpoint)
         except TimeoutError as exc:
             if limit.expired():
                 raise WorkflowTimeoutError(
-                    f"The workflow used up its {self._settings.workflow_timeout_seconds:g} seconds of working time") from exc
+                    f"The workflow used up its {self._settings.workflow_timeout_seconds:g} seconds of working time"
+                ) from exc
             raise
         snapshot = await self._graph.aget_state(config)
         return WorkflowStatus.WAITING_APPROVAL if snapshot.interrupts else WorkflowStatus.COMPLETED
 
     async def _index_checkpoint(self, workflow_id: uuid.UUID, checkpoint: Any) -> None:
         async with self._db.session() as s:
-            await s.execute(insert(WorkflowCheckpoint).values(
-                id=uuid.uuid4(), workflow_id=workflow_id, step=checkpoint["metadata"].get("step", 0), next_nodes=list(checkpoint["next"]),
-                checkpoint_id=checkpoint["config"]["configurable"]["checkpoint_id"],
-            ).on_conflict_do_nothing())
+            await s.execute(
+                insert(WorkflowCheckpoint)
+                .values(
+                    id=uuid.uuid4(),
+                    workflow_id=workflow_id,
+                    step=checkpoint["metadata"].get("step", 0),
+                    next_nodes=list(checkpoint["next"]),
+                    checkpoint_id=checkpoint["config"]["configurable"]["checkpoint_id"],
+                )
+                .on_conflict_do_nothing()
+            )
 
-    async def _release(self, workflow_id: uuid.UUID, status: WorkflowStatus | None, reason: str | None, seconds: float) -> None:
+    async def _release(
+        self, workflow_id: uuid.UUID, status: WorkflowStatus | None, reason: str | None, seconds: float
+    ) -> None:
         values: dict[str, Any] = {"runner_id": None, "active_seconds": Workflow.active_seconds + seconds}
         if status:
             values |= {"status": status, "status_reason": reason}
             if status in (WorkflowStatus.COMPLETED, WorkflowStatus.FAILED):
                 values["finished_at"] = utcnow()
         async with self._db.session() as s:
-            released = await s.scalar(update(Workflow).where(Workflow.id == workflow_id, Workflow.runner_id == self.runner_id)
-                                      .values(**values).returning(Workflow.incident_id))
+            released = await s.scalar(
+                update(Workflow)
+                .where(Workflow.id == workflow_id, Workflow.runner_id == self.runner_id)
+                .values(**values)
+                .returning(Workflow.incident_id)
+            )
             if released and status is WorkflowStatus.FAILED:
-                await s.execute(update(Incident).where(Incident.id == released).values(status=IncidentStatus.ESCALATED))
+                await s.execute(
+                    update(Incident).where(Incident.id == released).values(status=IncidentStatus.ESCALATED)
+                )
         if released and status and workflow_id not in self._cancelled:
             log.info("workflow_status", status=status, reason=reason)
             await self._events.emit(workflow_id, "workflow.status", status=status, reason=reason)
@@ -226,21 +295,57 @@ class WorkflowEngine:
         """Expire old approval requests, and continue every workflow that could go on but that nobody is running."""
         now = utcnow()
         async with self._db.session() as s:
-            expired = (await s.execute(update(ApprovalRequest).where(
-                ApprovalRequest.status == ApprovalStatus.PENDING, ApprovalRequest.expires_at <= now
-            ).values(status=ApprovalStatus.EXPIRED).returning(ApprovalRequest.id, ApprovalRequest.workflow_id))).all()
+            expired = (
+                await s.execute(
+                    update(ApprovalRequest)
+                    .where(
+                        ApprovalRequest.status == ApprovalStatus.PENDING, ApprovalRequest.expires_at <= now
+                    )
+                    .values(status=ApprovalStatus.EXPIRED)
+                    .returning(ApprovalRequest.id, ApprovalRequest.workflow_id)
+                )
+            ).all()
             for approval_id, workflow_id in expired:
-                record_audit(s, actor=None, action="approval.expired", resource_type="approval", resource_id=approval_id, workflow_id=workflow_id)
-            undecided = exists().where(ApprovalRequest.workflow_id == Workflow.id, ApprovalRequest.status == ApprovalStatus.PENDING)
-            ready = (await s.scalars(select(Workflow.id).where(or_(
-                (Workflow.status == WorkflowStatus.QUEUED) & Workflow.runner_id.is_(None),
-                (Workflow.status == WorkflowStatus.WAITING_APPROVAL) & Workflow.runner_id.is_(None) & ~undecided,
-                (Workflow.status == WorkflowStatus.RUNNING) & or_(
-                    Workflow.runner_id.is_(None), Workflow.heartbeat_at < now - timedelta(seconds=self._settings.lease_seconds)),
-            )))).all()
-            stuck = (await s.scalars(select(Workflow.id).where(
-                Workflow.cancel_requested, Workflow.status.in_(ACTIVE_WORKFLOW), or_(
-                    Workflow.runner_id.is_(None), Workflow.heartbeat_at < now - timedelta(seconds=self._settings.lease_seconds))))).all()
+                record_audit(
+                    s,
+                    actor=None,
+                    action="approval.expired",
+                    resource_type="approval",
+                    resource_id=approval_id,
+                    workflow_id=workflow_id,
+                )
+            undecided = exists().where(
+                ApprovalRequest.workflow_id == Workflow.id, ApprovalRequest.status == ApprovalStatus.PENDING
+            )
+            ready = (
+                await s.scalars(
+                    select(Workflow.id).where(
+                        or_(
+                            (Workflow.status == WorkflowStatus.QUEUED) & Workflow.runner_id.is_(None),
+                            (Workflow.status == WorkflowStatus.WAITING_APPROVAL)
+                            & Workflow.runner_id.is_(None)
+                            & ~undecided,
+                            (Workflow.status == WorkflowStatus.RUNNING)
+                            & or_(
+                                Workflow.runner_id.is_(None),
+                                Workflow.heartbeat_at < now - timedelta(seconds=self._settings.lease_seconds),
+                            ),
+                        )
+                    )
+                )
+            ).all()
+            stuck = (
+                await s.scalars(
+                    select(Workflow.id).where(
+                        Workflow.cancel_requested,
+                        Workflow.status.in_(ACTIVE_WORKFLOW),
+                        or_(
+                            Workflow.runner_id.is_(None),
+                            Workflow.heartbeat_at < now - timedelta(seconds=self._settings.lease_seconds),
+                        ),
+                    )
+                )
+            ).all()
             if stuck:
                 await s.execute(update(Workflow).where(Workflow.id.in_(stuck)).values(runner_id=None))
         for workflow_id in stuck:

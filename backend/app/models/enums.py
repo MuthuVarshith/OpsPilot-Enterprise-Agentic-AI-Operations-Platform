@@ -45,7 +45,10 @@ class WorkflowStatus(StrEnum):
 
 
 ACTIVE_WORKFLOW = (
-    WorkflowStatus.QUEUED, WorkflowStatus.RUNNING, WorkflowStatus.WAITING_APPROVAL, WorkflowStatus.PAUSED,
+    WorkflowStatus.QUEUED,
+    WorkflowStatus.RUNNING,
+    WorkflowStatus.WAITING_APPROVAL,
+    WorkflowStatus.PAUSED,
 )
 
 

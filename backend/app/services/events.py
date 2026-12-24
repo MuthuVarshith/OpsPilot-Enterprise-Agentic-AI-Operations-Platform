@@ -19,8 +19,12 @@ log = get_logger(__name__)
 
 def serialize(event: WorkflowEvent) -> dict[str, Any]:
     return {
-        "seq": event.seq, "workflow_id": str(event.workflow_id), "type": event.type, "agent": event.agent,
-        "payload": event.payload, "created_at": event.created_at.isoformat(),
+        "seq": event.seq,
+        "workflow_id": str(event.workflow_id),
+        "type": event.type,
+        "agent": event.agent,
+        "payload": event.payload,
+        "created_at": event.created_at.isoformat(),
     }
 
 
@@ -34,7 +38,9 @@ class EventBus:
     def _channel(workflow_id: uuid.UUID) -> str:
         return f"workflow:{workflow_id}"
 
-    async def emit(self, workflow_id: uuid.UUID, type_: str, agent: str | None = None, **payload: Any) -> None:
+    async def emit(
+        self, workflow_id: uuid.UUID, type_: str, agent: str | None = None, **payload: Any
+    ) -> None:
         async with self._db.session() as s:
             event = WorkflowEvent(workflow_id=workflow_id, type=type_, agent=agent, payload=redact(payload))
             s.add(event)
@@ -45,11 +51,15 @@ class EventBus:
         except RedisError as exc:  # the event is saved, a live viewer sees it on the next poll or reconnect
             log.warning("event_publish_failed", error=str(exc))
 
-    async def history(self, workflow_id: uuid.UUID, after: int = 0, limit: int = 1000) -> list[dict[str, Any]]:
+    async def history(
+        self, workflow_id: uuid.UUID, after: int = 0, limit: int = 1000
+    ) -> list[dict[str, Any]]:
         async with self._db.session() as s:
             rows = await s.scalars(
-                select(WorkflowEvent).where(WorkflowEvent.workflow_id == workflow_id, WorkflowEvent.seq > after)
-                .order_by(WorkflowEvent.seq).limit(limit)
+                select(WorkflowEvent)
+                .where(WorkflowEvent.workflow_id == workflow_id, WorkflowEvent.seq > after)
+                .order_by(WorkflowEvent.seq)
+                .limit(limit)
             )
             return [serialize(r) for r in rows]
 

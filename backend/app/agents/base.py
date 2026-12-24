@@ -56,7 +56,13 @@ class Toolbox:
         key = json.dumps([name, arguments], sort_keys=True, default=str)
         if key in self._seen:
             ref = self._seen[key]
-            return ToolResult(ok=False, ref=ref, tool=name, error_code="repeated", error=f"You already have this result as {ref}")
+            return ToolResult(
+                ok=False,
+                ref=ref,
+                tool=name,
+                error_code="repeated",
+                error=f"You already have this result as {ref}",
+            )
         result = await self.executor.execute(name, arguments, self.context, allowed=self.allowed)
         self._seen[key] = result.ref
         self.results[result.ref] = result
@@ -86,8 +92,12 @@ class Agent:
     def system(self) -> str:
         return f"You are the {self.title} in OpsPilot, an IT incident response system.\n\n{self.role.strip()}\n\n{GROUND_RULES}"
 
-    async def decide[T: BaseModel](self, run: AgentRun, prompt: str, schema: type[T], context: dict[str, Any]) -> T:
-        request = LLMRequest(task=self.name, system=self.system, messages=[Message("user", prompt)], context=context)
+    async def decide[T: BaseModel](
+        self, run: AgentRun, prompt: str, schema: type[T], context: dict[str, Any]
+    ) -> T:
+        request = LLMRequest(
+            task=self.name, system=self.system, messages=[Message("user", prompt)], context=context
+        )
         return (await run.llm.generate_structured(request, schema)).data
 
 
@@ -99,7 +109,9 @@ class ToolUsingAgent(Agent):
         for step in range(run.max_steps):
             left = run.max_steps - step
             request = LLMRequest(
-                task=self.name, messages=messages, context=context,
+                task=self.name,
+                messages=messages,
+                context=context,
                 system=f"{self.system}\n\nYou can take {left} more step{'s' if left > 1 else ''}. Stop calling tools once the objective is answered.",
             )
             reply = await run.llm.generate_with_tools(request, schemas)
@@ -124,11 +136,18 @@ class ToolUsingAgent(Agent):
         return list(await asyncio.gather(*(one(i, c) for i, c in enumerate(calls))))
 
     async def conclude[T: BaseModel](
-        self, run: AgentRun, messages: list[Message], instruction: str, schema: type[T], context: dict[str, Any]
+        self,
+        run: AgentRun,
+        messages: list[Message],
+        instruction: str,
+        schema: type[T],
+        context: dict[str, Any],
     ) -> T:
         results = [r.for_model() for r in run.tools.results.values()]
         request = LLMRequest(
-            task=f"{self.name}.conclude", system=self.system, messages=[*messages, Message("user", instruction)],
+            task=f"{self.name}.conclude",
+            system=self.system,
+            messages=[*messages, Message("user", instruction)],
             context={**context, "results": results},
         )
         return (await run.llm.generate_structured(request, schema)).data
@@ -148,5 +167,9 @@ class InvestigatorAgent(ToolUsingAgent):
         prompt = f"Your objective: {brief['objective']}\n\nThe incident and what is known so far:\n{untrusted(brief)}"
         messages = await self.gather(run, prompt, brief)
         if not run.tools.results:
-            return Findings(summary="No tool was used, so nothing was established.", findings=[], gaps=[brief["objective"]])
+            return Findings(
+                summary="No tool was used, so nothing was established.",
+                findings=[],
+                gaps=[brief["objective"]],
+            )
         return await self.conclude(run, messages, FINDINGS_INSTRUCTION, Findings, brief)

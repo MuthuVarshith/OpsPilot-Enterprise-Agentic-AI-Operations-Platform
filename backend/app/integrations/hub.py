@@ -9,7 +9,12 @@ from typing import Any
 from app.core.config import Settings
 from app.core.errors import InvalidInputError
 from app.integrations.base import (
-    Adapter, HealthAdapter, InfrastructureAdapter, LogsAdapter, MetricsAdapter, TicketingAdapter,
+    Adapter,
+    HealthAdapter,
+    InfrastructureAdapter,
+    LogsAdapter,
+    MetricsAdapter,
+    TicketingAdapter,
 )
 from app.integrations.http_health import HttpHealth
 from app.integrations.kubernetes import KubernetesInfrastructure
@@ -48,25 +53,59 @@ class IntegrationHub:
             return Capability(name, label, options[0].name, {o.name: o for o in options})
 
         sim, live = DataMode.SIMULATED, DataMode.LIVE
-        self.capabilities = {c.name: c for c in [
-            cap("ticketing", "Ticketing",
-                AdapterOption("local", "OpsPilot incidents", DataMode.LOCAL, LocalTicketing),
-                AdapterOption("jira", "Jira Cloud", live, lambda: JiraTicketing(settings),
-                              ("jira_base_url", "jira_email", "jira_api_token", "jira_project_key"))),
-            cap("logs", "Logs",
-                AdapterOption("lab", "Demo lab", sim, lambda: LabLogs(self.lab)),
-                AdapterOption("loki", "Grafana Loki", live, lambda: LokiLogs(settings), ("loki_url",))),
-            cap("metrics", "Metrics",
-                AdapterOption("lab", "Demo lab", sim, lambda: LabMetrics(self.lab)),
-                AdapterOption("prometheus", "Prometheus", live, lambda: PrometheusMetrics(settings), ("prometheus_url",))),
-            cap("health", "Health checks",
-                AdapterOption("lab", "Demo lab", sim, lambda: LabHealth(self.lab)),
-                AdapterOption("http", "HTTP health endpoints", live, HttpHealth)),
-            cap("infrastructure", "Infrastructure",
-                AdapterOption("lab", "Demo lab", sim, lambda: LabInfrastructure(self.lab)),
-                AdapterOption("kubernetes", "Kubernetes", live, lambda: KubernetesInfrastructure(settings),
-                              ("kubernetes_api_url", "kubernetes_token"))),
-        ]}
+        self.capabilities = {
+            c.name: c
+            for c in [
+                cap(
+                    "ticketing",
+                    "Ticketing",
+                    AdapterOption("local", "OpsPilot incidents", DataMode.LOCAL, LocalTicketing),
+                    AdapterOption(
+                        "jira",
+                        "Jira Cloud",
+                        live,
+                        lambda: JiraTicketing(settings),
+                        ("jira_base_url", "jira_email", "jira_api_token", "jira_project_key"),
+                    ),
+                ),
+                cap(
+                    "logs",
+                    "Logs",
+                    AdapterOption("lab", "Demo lab", sim, lambda: LabLogs(self.lab)),
+                    AdapterOption("loki", "Grafana Loki", live, lambda: LokiLogs(settings), ("loki_url",)),
+                ),
+                cap(
+                    "metrics",
+                    "Metrics",
+                    AdapterOption("lab", "Demo lab", sim, lambda: LabMetrics(self.lab)),
+                    AdapterOption(
+                        "prometheus",
+                        "Prometheus",
+                        live,
+                        lambda: PrometheusMetrics(settings),
+                        ("prometheus_url",),
+                    ),
+                ),
+                cap(
+                    "health",
+                    "Health checks",
+                    AdapterOption("lab", "Demo lab", sim, lambda: LabHealth(self.lab)),
+                    AdapterOption("http", "HTTP health endpoints", live, HttpHealth),
+                ),
+                cap(
+                    "infrastructure",
+                    "Infrastructure",
+                    AdapterOption("lab", "Demo lab", sim, lambda: LabInfrastructure(self.lab)),
+                    AdapterOption(
+                        "kubernetes",
+                        "Kubernetes",
+                        live,
+                        lambda: KubernetesInfrastructure(settings),
+                        ("kubernetes_api_url", "kubernetes_token"),
+                    ),
+                ),
+            ]
+        }
 
     def missing_settings(self, capability: str, adapter: str) -> list[str]:
         option = self.option(capability, adapter)

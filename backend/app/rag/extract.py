@@ -55,19 +55,26 @@ def clean(pages: list[Page]) -> list[Page]:
     """Normalise characters, rejoin hyphenated words, and drop headers and footers repeated on most pages."""
     texts = []
     for page in pages:
-        text = unicodedata.normalize("NFKC", page.text).replace("\r\n", "\n").replace("\r", "\n").replace("\u00ad", "")
+        text = (
+            unicodedata.normalize("NFKC", page.text)
+            .replace("\r\n", "\n")
+            .replace("\r", "\n")
+            .replace("\u00ad", "")
+        )
         text = "".join(c for c in text if c in "\n\t" or unicodedata.category(c)[0] != "C")
         texts.append(re.sub(r"(\w)-\n(\w)", r"\1\2", text))
     repeated: set[str] = set()
     if len(pages) >= 3:
-        edges = Counter(
-            line for text in texts for line in {ln.strip() for ln in _edges(text) if ln.strip()}
-        )
+        edges = Counter(line for text in texts for line in {ln.strip() for ln in _edges(text) if ln.strip()})
         repeated = {line for line, n in edges.items() if n >= len(pages) * 0.6}
     out = []
     for page, text in zip(pages, texts, strict=True):
         lines = [ln.rstrip() for ln in text.split("\n")]
-        lines = [ln for ln in lines if ln.strip() not in repeated and not re.fullmatch(r"\s*(page\s+)?\d+(\s+of\s+\d+)?\s*", ln, re.I)]
+        lines = [
+            ln
+            for ln in lines
+            if ln.strip() not in repeated and not re.fullmatch(r"\s*(page\s+)?\d+(\s+of\s+\d+)?\s*", ln, re.I)
+        ]
         out.append(Page(page.number, re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()))
     return out
 

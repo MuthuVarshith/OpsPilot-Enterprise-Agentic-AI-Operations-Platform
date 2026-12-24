@@ -9,13 +9,23 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
-from typing import Any, Protocol
+from typing import Any
 
 from pydantic import BaseModel
 
 from app.llm.interfaces.types import (
-    InvalidOutputError, LLMConfigurationError, LLMError, LLMProvider, LLMRequest, LLMResponse, LLMUnavailableError,
-    Message, RateLimitError, StructuredResponse, ToolSchema, TransientLLMError,
+    InvalidOutputError,
+    LLMConfigurationError,
+    LLMError,
+    LLMProvider,
+    LLMRequest,
+    LLMResponse,
+    LLMUnavailableError,
+    Message,
+    RateLimitError,
+    StructuredResponse,
+    ToolSchema,
+    TransientLLMError,
 )
 from app.observability.logging import get_logger
 from app.observability.tracing import span
@@ -52,8 +62,7 @@ class CallRecord:
     error: str | None = None
 
 
-class CallRecorder(Protocol):
-    async def __call__(self, record: CallRecord) -> None: ...
+CallRecorder = Callable[[CallRecord], Awaitable[None]]
 
 
 async def _discard(_: CallRecord) -> None:
@@ -62,9 +71,16 @@ async def _discard(_: CallRecord) -> None:
 
 class LLMRouter:
     def __init__(
-        self, primary: LLMProvider, fallback: LLMProvider | None = None, *, max_retries: int = 4,
-        backoff_base: float = 2.0, backoff_max: float = 60.0, recorder: CallRecorder = _discard,
-        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep, notice: str | None = None,
+        self,
+        primary: LLMProvider,
+        fallback: LLMProvider | None = None,
+        *,
+        max_retries: int = 4,
+        backoff_base: float = 2.0,
+        backoff_max: float = 60.0,
+        recorder: CallRecorder = _discard,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        notice: str | None = None,
     ) -> None:
         self.primary, self.fallback = primary, fallback
         self.notice = notice
@@ -80,15 +96,25 @@ class LLMRouter:
         return await self._route("generate", request, lambda p, r: p.generate(r), lambda r: r)
 
     async def generate_with_tools(self, request: LLMRequest, tools: list[ToolSchema]) -> LLMResponse:
-        return await self._route("generate_with_tools", request, lambda p, r: p.generate_with_tools(r, tools), lambda r: r)
-
-    async def generate_structured[T: BaseModel](self, request: LLMRequest, schema: type[T]) -> StructuredResponse[T]:
         return await self._route(
-            "generate_structured", request, lambda p, r: p.generate_structured(r, schema), lambda r: r.response
+            "generate_with_tools", request, lambda p, r: p.generate_with_tools(r, tools), lambda r: r
+        )
+
+    async def generate_structured[T: BaseModel](
+        self, request: LLMRequest, schema: type[T]
+    ) -> StructuredResponse[T]:
+        return await self._route(
+            "generate_structured",
+            request,
+            lambda p, r: p.generate_structured(r, schema),
+            lambda r: r.response,
         )
 
     async def _route(
-        self, operation: str, request: LLMRequest, call: Callable[[LLMProvider, LLMRequest], Awaitable[Any]],
+        self,
+        operation: str,
+        request: LLMRequest,
+        call: Callable[[LLMProvider, LLMRequest], Awaitable[Any]],
         unwrap: Callable[[Any], LLMResponse],
     ) -> Any:
         reasons: list[str] = []
@@ -104,19 +130,31 @@ class LLMRouter:
                     pause = max(exc.retry_after or 0, EXHAUSTED_COOLDOWN if exc.exhausted else self._max)
                     self._blocked_until[provider.name] = time.monotonic() + pause
                 reasons.append(f"{provider.name}: {exc}")
-                log.warning("llm_provider_failed", provider=provider.name, model=provider.model, error=str(exc))
+                log.warning(
+                    "llm_provider_failed", provider=provider.name, model=provider.model, error=str(exc)
+                )
         raise LLMUnavailableError("No configured AI provider could answer. " + " | ".join(reasons))
 
     async def _attempt(
-        self, provider: LLMProvider, operation: str, request: LLMRequest,
-        call: Callable[[LLMProvider, LLMRequest], Awaitable[Any]], unwrap: Callable[[Any], LLMResponse],
+        self,
+        provider: LLMProvider,
+        operation: str,
+        request: LLMRequest,
+        call: Callable[[LLMProvider, LLMRequest], Awaitable[Any]],
+        unwrap: Callable[[Any], LLMResponse],
     ) -> Any:
         repaired = False
         retries = 0
         started = time.monotonic()
         while True:
             try:
-                with span("llm.call", provider=provider.name, model=provider.model, operation=operation, task=request.task):
+                with span(
+                    "llm.call",
+                    provider=provider.name,
+                    model=provider.model,
+                    operation=operation,
+                    task=request.task,
+                ):
                     result = await call(provider, request)
                 await self._record(provider, operation, started, retries, unwrap(result), None)
                 return result
@@ -125,37 +163,64 @@ class LLMRouter:
                     await self._record(provider, operation, started, retries, None, str(exc))
                     raise
                 repaired, retries = True, retries + 1
-                note = f"Your last reply could not be used: {exc}. Answer again in exactly the requested format."
+                note = (
+                    f"Your last reply could not be used: {exc}. Answer again in exactly the requested format."
+                )
                 request = replace(request, messages=[*request.messages, Message("user", note)])
             except TransientLLMError as exc:
-                hopeless = isinstance(exc, RateLimitError) and exc.exhausted or (exc.retry_after or 0) > self._max
+                hopeless = (isinstance(exc, RateLimitError) and exc.exhausted) or (
+                    exc.retry_after or 0
+                ) > self._max
                 if hopeless or retries >= self._max_retries:
                     await self._record(provider, operation, started, retries, None, str(exc))
                     raise
                 delay = exc.retry_after or min(self._max, self._base * 2**retries)
                 delay += random.uniform(0, max(delay * 0.25, 0.05))
                 retries += 1
-                log.warning("llm_retry", provider=provider.name, attempt=retries, delay=round(delay, 2), error=str(exc))
+                log.warning(
+                    "llm_retry",
+                    provider=provider.name,
+                    attempt=retries,
+                    delay=round(delay, 2),
+                    error=str(exc),
+                )
                 await self._sleep(delay)
             except LLMConfigurationError as exc:
                 await self._record(provider, operation, started, retries, None, str(exc))
                 raise
 
     async def _record(
-        self, provider: LLMProvider, operation: str, started: float, retries: int, response: LLMResponse | None,
+        self,
+        provider: LLMProvider,
+        operation: str,
+        started: float,
+        retries: int,
+        response: LLMResponse | None,
         error: str | None,
     ) -> None:
         scope = call_scope.get() or CallScope()
         mocked = provider.get_model_info().mocked
         if response and mocked:
             scope.mocked = True
-        await self._recorder(CallRecord(
-            scope=scope, provider=provider.name, model=provider.model, operation=operation, ok=error is None,
-            mocked=mocked, is_fallback=provider is not self.primary, retries=retries, error=error,
-            latency_ms=int((time.monotonic() - started) * 1000),
-            input_tokens=response.usage.input_tokens if response else None,
-            output_tokens=response.usage.output_tokens if response else None,
-        ))
+        await self._recorder(
+            CallRecord(
+                scope=scope,
+                provider=provider.name,
+                model=provider.model,
+                operation=operation,
+                ok=error is None,
+                mocked=mocked,
+                is_fallback=provider is not self.primary,
+                retries=retries,
+                error=error,
+                latency_ms=int((time.monotonic() - started) * 1000),
+                input_tokens=response.usage.input_tokens if response else None,
+                output_tokens=response.usage.output_tokens if response else None,
+            )
+        )
+
+    def record_with(self, recorder: CallRecorder) -> None:
+        self._recorder = recorder
 
     async def aclose(self) -> None:
         for provider in self.providers:

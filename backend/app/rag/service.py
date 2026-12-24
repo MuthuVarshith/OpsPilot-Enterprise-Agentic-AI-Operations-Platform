@@ -6,7 +6,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import TextClause, func, select, text, update
+from sqlalchemy import ColumnElement, TextClause, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, InvalidInputError, NotFoundError
@@ -67,14 +67,23 @@ class KnowledgeService:
             try:
                 async with self._db.session() as s:
                     active = await self._active(s)
-                    if active and active.model == embedder.model and active.pipeline_version == PIPELINE_VERSION:
+                    if (
+                        active
+                        and active.model == embedder.model
+                        and active.pipeline_version == PIPELINE_VERSION
+                    ):
                         return active
-                    index = await s.scalar(select(EmbeddingIndex).where(
-                        EmbeddingIndex.model == embedder.model, EmbeddingIndex.pipeline_version == PIPELINE_VERSION
-                    ))
+                    index = await s.scalar(
+                        select(EmbeddingIndex).where(
+                            EmbeddingIndex.model == embedder.model,
+                            EmbeddingIndex.pipeline_version == PIPELINE_VERSION,
+                        )
+                    )
                     if index is None:
                         index = EmbeddingIndex(
-                            model=embedder.model, dimension=embedder.dimension, pipeline_version=PIPELINE_VERSION
+                            model=embedder.model,
+                            dimension=embedder.dimension,
+                            pipeline_version=PIPELINE_VERSION,
                         )
                         s.add(index)
                     index.status = "building"
@@ -82,13 +91,22 @@ class KnowledgeService:
                 await self._embed_missing(index, embedder)
                 async with self._db.session() as s:
                     name = f"hnsw_{index.id.hex[:16]}"
-                    await s.execute(text(
-                        f"CREATE INDEX IF NOT EXISTS {name} ON chunk_embeddings USING hnsw "
-                        f"((embedding::vector({int(index.dimension)})) vector_cosine_ops) WHERE index_id = '{index.id}'"
-                    ))
-                    await s.execute(update(EmbeddingIndex).where(EmbeddingIndex.status == "active").values(status="retired"))
-                    await s.execute(update(EmbeddingIndex).where(EmbeddingIndex.id == index.id)
-                                    .values(status="active", activated_at=utcnow()))
+                    await s.execute(
+                        text(
+                            f"CREATE INDEX IF NOT EXISTS {name} ON chunk_embeddings USING hnsw "
+                            f"((embedding::vector({int(index.dimension)})) vector_cosine_ops) WHERE index_id = '{index.id}'"
+                        )
+                    )
+                    await s.execute(
+                        update(EmbeddingIndex)
+                        .where(EmbeddingIndex.status == "active")
+                        .values(status="retired")
+                    )
+                    await s.execute(
+                        update(EmbeddingIndex)
+                        .where(EmbeddingIndex.id == index.id)
+                        .values(status="active", activated_at=utcnow())
+                    )
                 index.status = "active"
                 await self._embed_missing(index, embedder)  # documents added while the swap happened
                 log.info("embedding_index_active", model=embedder.model)
@@ -100,18 +118,28 @@ class KnowledgeService:
         while True:
             async with self._db.session() as s:
                 have = select(ChunkEmbedding.chunk_id).where(ChunkEmbedding.index_id == index.id)
-                rows = (await s.scalars(select(DocumentChunk).where(DocumentChunk.id.not_in(have)).limit(_BATCH))).all()
+                rows = (
+                    await s.scalars(select(DocumentChunk).where(DocumentChunk.id.not_in(have)).limit(_BATCH))
+                ).all()
                 if not rows:
                     return
                 texts = [f"{c.heading}\n{c.content}" if c.heading else c.content for c in rows]
                 vectors = await embedder.documents(texts)
-                s.add_all(ChunkEmbedding(chunk_id=c.id, index_id=index.id, embedding=v)
-                          for c, v in zip(rows, vectors, strict=True))
+                s.add_all(
+                    ChunkEmbedding(chunk_id=c.id, index_id=index.id, embedding=v)
+                    for c, v in zip(rows, vectors, strict=True)
+                )
 
     # -- ingestion ---------------------------------------------------------------------------------------------
 
     async def ingest(
-        self, *, filename: str, data: bytes, category: str, source: str, uploaded_by: uuid.UUID | None = None,
+        self,
+        *,
+        filename: str,
+        data: bytes,
+        category: str,
+        source: str,
+        uploaded_by: uuid.UUID | None = None,
         extra: dict[str, Any] | None = None,
     ) -> KnowledgeDocument:
         filename = re.sub(r"[^\w.\- ]", "_", filename.replace("\\", "/").rsplit("/", 1)[-1]).strip()[:255]
@@ -120,7 +148,9 @@ class KnowledgeService:
             async with self._db.session() as s:
                 current = await self._current(s, filename)
                 if current and current.content_sha256 == digest:
-                    raise ConflictError(f"{filename} is already indexed with the same content", code="duplicate_document")
+                    raise ConflictError(
+                        f"{filename} is already indexed with the same content", code="duplicate_document"
+                    )
             pages = clean(extract(filename, data))
             chunks = chunk(pages)
             if not chunks:
@@ -131,39 +161,65 @@ class KnowledgeService:
             async with self._db.session() as s:
                 # Serialise uploads of the same name, so versions are never assigned twice.
                 await s.execute(select(func.pg_advisory_xact_lock(func.hashtext(filename))))
-                version = await s.scalar(
-                    select(func.max(KnowledgeDocument.version)).where(KnowledgeDocument.filename == filename)
-                ) or 0
-                await s.execute(update(KnowledgeDocument).where(
-                    KnowledgeDocument.filename == filename, KnowledgeDocument.is_current
-                ).values(is_current=False))
+                version = (
+                    await s.scalar(
+                        select(func.max(KnowledgeDocument.version)).where(
+                            KnowledgeDocument.filename == filename
+                        )
+                    )
+                    or 0
+                )
+                await s.execute(
+                    update(KnowledgeDocument)
+                    .where(KnowledgeDocument.filename == filename, KnowledgeDocument.is_current)
+                    .values(is_current=False)
+                )
                 document = KnowledgeDocument(
-                    filename=filename, title=self._title(filename, chunks), category=category, source=source,
-                    version=version + 1, content_sha256=digest, uploaded_by_id=uploaded_by, extra=extra or {},
+                    filename=filename,
+                    title=self._title(filename, chunks),
+                    category=category,
+                    source=source,
+                    version=version + 1,
+                    content_sha256=digest,
+                    uploaded_by_id=uploaded_by,
+                    extra=extra or {},
                     page_count=len(pages) if pages[0].number else None,
                 )
                 s.add(document)
                 await s.flush()
-                rows = [DocumentChunk(
-                    document_id=document.id, position=c.position, heading=c.heading, page=c.page, content=c.content,
-                    token_estimate=c.tokens,
-                ) for c in chunks]
+                rows = [
+                    DocumentChunk(
+                        document_id=document.id,
+                        position=c.position,
+                        heading=c.heading,
+                        page=c.page,
+                        content=c.content,
+                        token_estimate=c.tokens,
+                    )
+                    for c in chunks
+                ]
                 s.add_all(rows)
                 await s.flush()
-                s.add_all(ChunkEmbedding(chunk_id=r.id, index_id=index.id, embedding=v)
-                          for r, v in zip(rows, vectors, strict=True))
+                s.add_all(
+                    ChunkEmbedding(chunk_id=r.id, index_id=index.id, embedding=v)
+                    for r, v in zip(rows, vectors, strict=True)
+                )
         log.info("document_indexed", filename=filename, chunks=len(chunks), version=document.version)
         return document
 
     @staticmethod
     async def _current(s: AsyncSession, filename: str) -> KnowledgeDocument | None:
-        return await s.scalar(select(KnowledgeDocument).where(
-            KnowledgeDocument.filename == filename, KnowledgeDocument.is_current
-        ))
+        return await s.scalar(
+            select(KnowledgeDocument).where(
+                KnowledgeDocument.filename == filename, KnowledgeDocument.is_current
+            )
+        )
 
     @staticmethod
     def _title(filename: str, chunks: list[Chunk]) -> str:
-        return (chunks[0].heading or "").split(" > ")[0][:300] or filename.rsplit(".", 1)[0].replace("-", " ").capitalize()
+        return (chunks[0].heading or "").split(" > ")[0][:300] or filename.rsplit(".", 1)[0].replace(
+            "-", " "
+        ).capitalize()
 
     # -- retrieval ---------------------------------------------------------------------------------------------
 
@@ -182,7 +238,7 @@ class KnowledgeService:
                 vector = await self._embedders.get(index.model, index.dimension).query(query)
             async with self._db.session() as s:
                 await s.execute(text("SET LOCAL hnsw.iterative_scan = 'relaxed_order'"))
-                filters = [KnowledgeDocument.is_current]
+                filters: list[ColumnElement[bool]] = [KnowledgeDocument.is_current.is_(True)]
                 if categories:
                     filters.append(KnowledgeDocument.category.in_(categories))
                 if source:
@@ -190,20 +246,32 @@ class KnowledgeService:
                 pool = max(limit * 4, 20)
                 by_vector: dict[uuid.UUID, float] = {}
                 if index and vector is not None:
-                    rows = await s.execute(self._vector_sql(index.dimension, categories, source), {
-                        "v": str(vector), "index_id": index.id, "categories": categories, "source": source, "pool": pool,
-                    })
-                    floor = 0.08 if index.model == HASHING_MODEL else self._min_similarity
+                    rows = await s.execute(
+                        self._vector_sql(index.dimension, categories, source),
+                        {
+                            "v": str(vector),
+                            "index_id": index.id,
+                            "categories": categories,
+                            "source": source,
+                            "pool": pool,
+                        },
+                    )
+                    floor = 0.12 if index.model == HASHING_MODEL else self._min_similarity
                     by_vector = {r.id: 1 - r.distance for r in rows if 1 - r.distance >= floor}
                 words = " OR ".join(re.findall(r"\w{3,}", query)[:24])
                 by_text: list[uuid.UUID] = []
                 if words:
                     ts = func.websearch_to_tsquery("english", words)
                     rank = func.ts_rank_cd(DocumentChunk.search_vector, ts, 1)
-                    by_text = list(await s.scalars(
-                        select(DocumentChunk.id).join(KnowledgeDocument)
-                        .where(DocumentChunk.search_vector.op("@@")(ts), *filters).order_by(rank.desc()).limit(pool)
-                    ))
+                    by_text = list(
+                        await s.scalars(
+                            select(DocumentChunk.id)
+                            .join(KnowledgeDocument)
+                            .where(DocumentChunk.search_vector.op("@@")(ts), *filters)
+                            .order_by(rank.desc())
+                            .limit(pool)
+                        )
+                    )
                 scores: dict[uuid.UUID, float] = {}
                 for ranking in (list(by_vector), by_text):
                     for position, chunk_id in enumerate(ranking):
@@ -212,7 +280,9 @@ class KnowledgeService:
                 if by_vector:
                     scores = {c: v for c, v in scores.items() if c in by_vector}
                 best = sorted(scores, key=lambda c: scores[c], reverse=True)[:limit]
-                chunks = {c.id: c for c in await s.scalars(select(DocumentChunk).where(DocumentChunk.id.in_(best)))}
+                chunks = {
+                    c.id: c for c in await s.scalars(select(DocumentChunk).where(DocumentChunk.id.in_(best)))
+                }
                 text_hits = set(by_text)
                 return [self._hit(chunks[c], by_vector.get(c), scores[c], c in text_hits) for c in best]
 
@@ -236,9 +306,19 @@ class KnowledgeService:
         d = c.document
         matched = ([] if similarity is None else ["meaning"]) + (["words"] if by_text else [])
         return SearchHit(
-            chunk_id=c.id, document_id=d.id, filename=d.filename, title=d.title, category=d.category, source=d.source,
-            version=d.version, heading=c.heading, page=c.page, content=c.content,
-            similarity=None if similarity is None else round(similarity, 3), score=round(score, 5), matched_by=matched,
+            chunk_id=c.id,
+            document_id=d.id,
+            filename=d.filename,
+            title=d.title,
+            category=d.category,
+            source=d.source,
+            version=d.version,
+            heading=c.heading,
+            page=c.page,
+            content=c.content,
+            similarity=None if similarity is None else round(similarity, 3),
+            score=round(score, 5),
+            matched_by=matched,
         )
 
     async def get_chunk(self, chunk_id: uuid.UUID) -> tuple[DocumentChunk, list[DocumentChunk]]:
@@ -247,26 +327,46 @@ class KnowledgeService:
             found = await s.get(DocumentChunk, chunk_id)
             if found is None:
                 raise NotFoundError("No document chunk has this id")
-            near = await s.scalars(select(DocumentChunk).where(
-                DocumentChunk.document_id == found.document_id,
-                DocumentChunk.position.between(found.position - 1, found.position + 1),
-            ).order_by(DocumentChunk.position))
+            near = await s.scalars(
+                select(DocumentChunk)
+                .where(
+                    DocumentChunk.document_id == found.document_id,
+                    DocumentChunk.position.between(found.position - 1, found.position + 1),
+                )
+                .order_by(DocumentChunk.position)
+            )
             return found, list(near)
 
     async def index_status(self) -> dict[str, Any]:
         async with self._db.session() as s:
             rows = (await s.scalars(select(EmbeddingIndex).order_by(EmbeddingIndex.created_at.desc()))).all()
             total = await s.scalar(select(func.count()).select_from(DocumentChunk)) or 0
-            counts = dict((await s.execute(
-                select(ChunkEmbedding.index_id, func.count()).group_by(ChunkEmbedding.index_id)
-            )).tuples().all())
+            counts = dict(
+                (
+                    await s.execute(
+                        select(ChunkEmbedding.index_id, func.count()).group_by(ChunkEmbedding.index_id)
+                    )
+                )
+                .tuples()
+                .all()
+            )
         current = self._embedders.current
         return {
-            "configured_model": current.model, "dimension": current.dimension, "pipeline_version": PIPELINE_VERSION,
-            "semantic": current.model != HASHING_MODEL, "chunks": total,
-            "generations": [{
-                "id": str(r.id), "model": r.model, "dimension": r.dimension, "pipeline_version": r.pipeline_version,
-                "status": r.status, "embedded_chunks": counts.get(r.id, 0),
-                "activated_at": r.activated_at.isoformat() if r.activated_at else None,
-            } for r in rows],
+            "configured_model": current.model,
+            "dimension": current.dimension,
+            "pipeline_version": PIPELINE_VERSION,
+            "semantic": current.model != HASHING_MODEL,
+            "chunks": total,
+            "generations": [
+                {
+                    "id": str(r.id),
+                    "model": r.model,
+                    "dimension": r.dimension,
+                    "pipeline_version": r.pipeline_version,
+                    "status": r.status,
+                    "embedded_chunks": counts.get(r.id, 0),
+                    "activated_at": r.activated_at.isoformat() if r.activated_at else None,
+                }
+                for r in rows
+            ],
         }

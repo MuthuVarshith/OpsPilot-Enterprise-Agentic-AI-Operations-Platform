@@ -33,10 +33,14 @@ class LocalTicketing(TicketingAdapter):
 def _document(text: str) -> dict[str, Any]:
     """Jira Cloud wants rich text in its own document format."""
     return {
-        "type": "doc", "version": 1,
+        "type": "doc",
+        "version": 1,
         "content": [
-            {"type": "paragraph", "content": [{"type": "text", "text": p}]} for p in text.split("\n") if p.strip()
-        ] or [{"type": "paragraph", "content": []}],
+            {"type": "paragraph", "content": [{"type": "text", "text": p}]}
+            for p in text.split("\n")
+            if p.strip()
+        ]
+        or [{"type": "paragraph", "content": []}],
     }
 
 
@@ -48,11 +52,20 @@ class JiraTicketing(TicketingAdapter):
     CATEGORY = {"open": "new", "closed": "done", "resolved": "done"}
 
     def __init__(self, settings: Settings, transport: httpx.AsyncBaseTransport | None = None) -> None:
-        if not (settings.jira_base_url and settings.jira_email and settings.jira_api_token and settings.jira_project_key):
-            raise NotConfiguredError("Set JIRA_BASE_URL, JIRA_EMAIL, JIRA_API_TOKEN and JIRA_PROJECT_KEY to use Jira")
+        if not (
+            settings.jira_base_url
+            and settings.jira_email
+            and settings.jira_api_token
+            and settings.jira_project_key
+        ):
+            raise NotConfiguredError(
+                "Set JIRA_BASE_URL, JIRA_EMAIL, JIRA_API_TOKEN and JIRA_PROJECT_KEY to use Jira"
+            )
         self._project = settings.jira_project_key
         self._http = httpx.AsyncClient(
-            base_url=settings.jira_base_url.rstrip("/") + "/rest/api/3", timeout=20, transport=transport,
+            base_url=settings.jira_base_url.rstrip("/") + "/rest/api/3",
+            timeout=20,
+            transport=transport,
             auth=(settings.jira_email, settings.jira_api_token.get_secret_value()),
         )
 
@@ -62,8 +75,11 @@ class JiraTicketing(TicketingAdapter):
     async def create(self, title: str, description: str, severity: str | None) -> str:
         labels = ["opspilot", *([f"severity-{severity}"] if severity else [])]
         fields = {
-            "project": {"key": self._project}, "issuetype": {"name": "Task"}, "summary": title[:255],
-            "description": _document(description), "labels": labels,
+            "project": {"key": self._project},
+            "issuetype": {"name": "Task"},
+            "summary": title[:255],
+            "description": _document(description),
+            "labels": labels,
         }
         return (await self._call("POST", "/issue", json={"fields": fields}))["key"]
 

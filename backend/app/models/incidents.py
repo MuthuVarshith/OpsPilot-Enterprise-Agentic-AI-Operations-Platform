@@ -45,7 +45,9 @@ class Incident(UUIDPrimaryKey, Timestamps, Base):
     severity: Mapped[str | None] = mapped_column(String(20))
     incident_type: Mapped[str | None] = mapped_column(String(40))
     environment: Mapped[str | None] = mapped_column(String(40))
-    service_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("services.id", ondelete="SET NULL"), index=True)
+    service_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("services.id", ondelete="SET NULL"), index=True
+    )
     reporter_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
     source: Mapped[str] = mapped_column(String(40), default="manual")
     external_ref: Mapped[str | None] = mapped_column(String(100))
