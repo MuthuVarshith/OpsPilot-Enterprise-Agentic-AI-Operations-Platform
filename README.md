@@ -1,5 +1,7 @@
 # OpsPilot
 
+[![CI](https://github.com/MuthuVarshith/OpsPilot-Enterprise-Agentic-AI-Operations-Platform/actions/workflows/ci.yml/badge.svg)](https://github.com/MuthuVarshith/OpsPilot-Enterprise-Agentic-AI-Operations-Platform/actions/workflows/ci.yml)
+
 OpsPilot works an IT incident the way an on-call engineer would. Seven AI agents triage the ticket, collect evidence from logs, metrics and documents, rank possible causes and propose a fix. A second person approves it, OpsPilot applies it, and then measures whether the service recovered.
 
 [![Demo: an incident is investigated, approved by a second person, fixed and verified](docs/demo.gif)](docs/demo.mp4)
@@ -99,7 +101,7 @@ On 24 December 2026, on one Linux machine:
 | Local embedding model | Runs in the container. Similarity floor set with 16 queries, see [Search](docs/RAG.md) |
 | Loki and Prometheus adapters against real servers | One full investigation completed |
 
-Not tested, because no accounts or keys were available: Gemini and NVIDIA with a real key, Jira Cloud, and a Kubernetes cluster. Their adapters are only tested against recorded message formats. The quality of a real model's reasoning has therefore not been measured. Test coverage has not been measured either, and the GitHub Actions workflow has not run yet.
+Not tested, because no accounts or keys were available: Gemini and NVIDIA with a real key, Jira Cloud, and a Kubernetes cluster. Their adapters are only tested against recorded message formats. The quality of a real model's reasoning has therefore not been measured. Test coverage has not been measured either.
 
 ## Not done
 

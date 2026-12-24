@@ -43,6 +43,7 @@ test('a document can be added, found, read and deleted', async ({ browser }) => 
   await page.getByRole('region', { name: 'Best matching passages' }).getByRole('button').first().click()
   await expect(page.getByRole('dialog')).toContainText('restart the consumer')
   await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toBeHidden() // An open dialog keeps the keyboard focus.
   await page.getByLabel('Search the knowledge base').fill('')
   await page.getByRole('row').filter({ hasText: word }).getByRole('button', { name: /^Delete/ }).click()
   await page.getByRole('button', { name: 'Delete document' }).click()
