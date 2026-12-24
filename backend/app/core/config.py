@@ -58,7 +58,7 @@ class Settings(BaseSettings):
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_dimension: int = 384
     embedding_query_prefix: str = "Represent this sentence for searching relevant passages: "
-    rag_min_similarity: float = 0.35
+    rag_min_similarity: float = 0.58
     max_upload_mb: int = 15
 
     # Workflow limits

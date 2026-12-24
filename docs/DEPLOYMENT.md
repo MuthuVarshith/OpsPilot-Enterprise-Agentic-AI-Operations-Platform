@@ -18,7 +18,7 @@ docker compose up --build
 
 All ports are bound to 127.0.0.1. Data stays in the volumes `postgres` and `models`. `docker compose down -v` deletes them.
 
-The first start waits for the embedding model, about 130 MB. The platform works during the download, but document search is not ready.
+The API image is about 2.4 GB with PyTorch and 460 MB without. The first start downloads the embedding model, about 130 MB. The platform works during the download, but document search is not ready.
 
 ## Demo accounts
 

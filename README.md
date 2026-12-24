@@ -77,7 +77,17 @@ cd frontend && npx playwright install chromium && E2E_URL=http://localhost:8080 
 
 ## What has been tested
 
-TESTED_BLOCK
+On 24 December 2026, on one Linux machine:
+
+| Check | Result |
+|---|---|
+| Backend tests with PostgreSQL, Redis and the demo lab | 117 passed |
+| Interface unit tests | 16 passed |
+| Browser tests against the Docker Compose stack with default settings, including all three scenarios from start to verified fix | 10 passed |
+| Local embedding model | Runs in the container. Similarity floor set with 16 queries, see [Search](docs/RAG.md) |
+| Loki and Prometheus adapters against real servers | One full investigation completed |
+
+Not tested, because no accounts or keys were available: Gemini and NVIDIA with a real key, Jira Cloud, and a Kubernetes cluster. Their adapters are only tested against recorded message formats. The quality of a real model's reasoning has therefore not been measured. Test coverage has not been measured either, and the GitHub Actions workflow has not run yet.
 
 ## Not done
 

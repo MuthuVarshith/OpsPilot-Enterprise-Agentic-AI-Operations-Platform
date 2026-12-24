@@ -16,7 +16,7 @@ Vectors belong to an index generation: model, vector size and pipeline version. 
 
 Vector search and PostgreSQL full-text search run together, and reciprocal rank fusion merges them. When vector search finds something above the similarity floor (`RAG_MIN_SIMILARITY`), only those passages count, because sharing a few words is weak evidence. When nothing is close enough, the answer is an empty list, not the least bad match.
 
-FLOOR_NOTE
+The floor is 0.58 for the default model. It was set by hand from 16 test queries on the seed documents. All 8 relevant ones found the right document first (0.69 to 0.88). Of 8 unrelated ones, 7 stayed below the floor (0.43 to 0.56) and "quarterly marketing budget" reached 0.63. That is a small sample, chosen and measured on the same documents, so check the floor again with your own. Other models need another value.
 
 ## Citations
 
