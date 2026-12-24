@@ -36,6 +36,16 @@ def extract(filename: str, data: bytes) -> list[Page]:
     raise InvalidInputError("Only PDF, TXT and MD files can be uploaded")
 
 
+def pdf_title(data: bytes) -> str | None:
+    """The title saved in the PDF, if someone set a useful one."""
+    try:
+        metadata = PdfReader(io.BytesIO(data)).metadata
+        title = (metadata.title or "").strip() if metadata else ""
+    except (PyPdfError, ValueError, KeyError):
+        return None
+    return title if title and title.lower() not in ("untitled", "(anonymous)", "unspecified") else None
+
+
 def _pdf(data: bytes) -> list[Page]:
     try:
         reader = PdfReader(io.BytesIO(data))

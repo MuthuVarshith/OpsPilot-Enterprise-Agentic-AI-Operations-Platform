@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 import secrets
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, suppress
 from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
@@ -11,6 +14,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
 from demolab.engine import SCENARIOS, Lab, LabError
+from demolab.loki import forward
 
 
 class ActionBody(BaseModel):
@@ -38,7 +42,21 @@ def create_app(token: str | None = None) -> FastAPI:
         if not secrets.compare_digest(authorization.encode(), f"Bearer {expected}".encode()):
             raise HTTPException(401, "Missing or wrong lab token")
 
-    app = FastAPI(title="OpsPilot demo lab", description="Simulated service estate. Not a real environment.")
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        url = os.getenv("LOKI_PUSH_URL")
+        task = asyncio.create_task(forward(lab, url)) if url else None
+        yield
+        if task:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+
+    app = FastAPI(
+        title="OpsPilot demo lab",
+        description="Simulated service estate. Not a real environment.",
+        lifespan=lifespan,
+    )
     app.state.lab = lab
     secured = [Depends(guard)]
 

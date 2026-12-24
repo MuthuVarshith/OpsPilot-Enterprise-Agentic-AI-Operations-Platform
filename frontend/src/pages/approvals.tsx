@@ -33,11 +33,11 @@ export default function ApprovalsPage() {
         <Loaded query={decided}>{(page) => page.items.length ? (
           <>
             <Table>
-              <thead><tr><Th className="pl-4">Action</Th><Th>Incident</Th><Th>Decision</Th><Th>By</Th><Th>When</Th><Th>Comment</Th></tr></thead>
+              <thead><tr><Th className="pl-4">Action</Th><Th>Incident</Th><Th>Decision</Th><Th>By</Th><Th>Decided</Th><Th>Comment</Th></tr></thead>
               <tbody>{page.items.map((a) => (
                 <tr key={a.id}><Td className="min-w-56 pl-4"><span className="font-medium">{label(a.tool_name)}</span><div className="text-muted-foreground">{argumentsText(a.arguments)}</div></Td>
                   <Td><Link className="whitespace-nowrap underline underline-offset-2" to={`/investigations/${a.workflow_id}`}>{a.incident_reference}</Link></Td><Td><StatusTag status={a.status} /></Td>
-                  <Td className="whitespace-nowrap">{a.decided_by ?? 'Nobody'}</Td><Td className="whitespace-nowrap">{formatDate(a.decided_at ?? a.expires_at)}</Td><Td className="min-w-40">{a.comment ?? 'None'}</Td></tr>
+                  <Td className="whitespace-nowrap">{a.decided_by ?? 'Nobody'}</Td><Td className="whitespace-nowrap">{a.decided_at ? formatDate(a.decided_at) : 'Not decided'}</Td><Td className="min-w-40">{a.comment ?? 'None'}</Td></tr>
               ))}</tbody>
             </Table>
             <Pager page={page} onOffset={setOffset} />

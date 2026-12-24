@@ -1,0 +1,7 @@
+global:
+  scrape_interval: 5s
+scrape_configs:
+  - job_name: demo-lab
+    honor_labels: true
+    static_configs:
+      - targets: [demo-lab:8100]

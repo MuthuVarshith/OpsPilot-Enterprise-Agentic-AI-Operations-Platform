@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import random
 import threading
+import uuid
 from collections import deque
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -213,6 +214,7 @@ class Lab:
             auth = self.services["auth-service"]
             auth.jwks_cached_kid, auth.jwks_fetched_at = self.idp_kid, self.now
             self._log_seq = 0
+            self._history = uuid.uuid4().hex
             self.advance(datetime.now(UTC))
 
     def advance(self, until: datetime) -> None:
@@ -523,6 +525,15 @@ class Lab:
                 "total": len(hits),
                 "entries": [{**e, "timestamp": e["timestamp"].isoformat()} for e in hits[:limit]],
             }
+
+    def new_logs(self, after: str | None) -> tuple[list[dict[str, Any]], str | None]:
+        """Log lines since the marker from the previous call. A reset starts a new history, which is sent again."""
+        with self._lock:
+            self.advance(datetime.now(UTC))
+            history, _, seen = (after or "").partition("/")
+            start = int(seen) if history == self._history else 0
+            fresh = [e for e in self.logs if int(e["id"].removeprefix("log-")) > start]
+            return fresh, f"{self._history}/{self._log_seq}"
 
     def deployments(self, name: str) -> dict[str, Any]:
         with self._lock:

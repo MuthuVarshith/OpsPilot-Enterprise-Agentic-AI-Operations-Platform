@@ -1,0 +1,89 @@
+# docker compose up --build            the platform and the demo lab, on http://localhost:8080
+# docker compose --profile observability up --build     also Prometheus and Loki, fed by the demo lab
+
+x-api: &api
+  build:
+    context: backend
+    args:
+      INSTALL_EMBEDDINGS: ${INSTALL_EMBEDDINGS:-true}
+  image: opspilot-api
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    DATABASE_URL: postgresql+psycopg://opspilot:${POSTGRES_PASSWORD:-opspilot}@postgres:5432/opspilot
+    REDIS_URL: redis://redis:6379/0
+    LAB_URL: http://demo-lab:8100
+    LAB_TOKEN: ${LAB_TOKEN:-demo-lab-token}
+    TRUSTED_PROXY_COUNT: 1
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: opspilot
+      POSTGRES_DB: opspilot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-opspilot}
+    volumes: [postgres:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U opspilot -d opspilot]
+      interval: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 3s
+      retries: 20
+    restart: unless-stopped
+
+  demo-lab:
+    build: infra/demo-lab
+    environment:
+      LAB_TOKEN: ${LAB_TOKEN:-demo-lab-token}
+      LOKI_PUSH_URL: ${LOKI_PUSH_URL:-}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/healthz')"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    <<: *api
+    command: alembic upgrade head
+    healthcheck: { disable: true }
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *api
+    volumes: [models:/models]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      demo-lab: { condition: service_healthy }
+    restart: unless-stopped
+
+  web:
+    build: frontend
+    ports: ["127.0.0.1:${WEB_PORT:-8080}:80"]
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v3.7.3
+    volumes: ["./infra/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["127.0.0.1:9090:9090"]
+
+  loki:
+    profiles: [observability]
+    image: grafana/loki:3.5.7
+    ports: ["127.0.0.1:3100:3100"]
+
+volumes:
+  postgres:
+  models:

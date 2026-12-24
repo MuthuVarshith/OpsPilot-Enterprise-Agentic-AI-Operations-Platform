@@ -17,7 +17,7 @@ from app.observability.logging import get_logger
 from app.observability.tracing import span
 from app.rag.chunking import PIPELINE_VERSION, Chunk, chunk
 from app.rag.embeddings import HASHING_MODEL, Embedder, EmbedderRegistry
-from app.rag.extract import clean, extract
+from app.rag.extract import clean, extract, pdf_title
 
 log = get_logger(__name__)
 _BATCH = 64
@@ -176,7 +176,7 @@ class KnowledgeService:
                 )
                 document = KnowledgeDocument(
                     filename=filename,
-                    title=self._title(filename, chunks),
+                    title=self._title(filename, data, chunks),
                     category=category,
                     source=source,
                     version=version + 1,
@@ -216,7 +216,10 @@ class KnowledgeService:
         )
 
     @staticmethod
-    def _title(filename: str, chunks: list[Chunk]) -> str:
+    def _title(filename: str, data: bytes, chunks: list[Chunk]) -> str:
+        if filename.lower().endswith(".pdf"):
+            title = pdf_title(data)
+            return (title or filename.rsplit(".", 1)[0].replace("-", " ").capitalize())[:300]
         return (chunks[0].heading or "").split(" > ")[0][:300] or filename.rsplit(".", 1)[0].replace(
             "-", " "
         ).capitalize()

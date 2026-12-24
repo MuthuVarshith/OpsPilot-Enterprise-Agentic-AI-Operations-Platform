@@ -42,7 +42,11 @@ def approval_out(a: ApprovalRequest, obstacle: str | None) -> dict[str, Any]:
 
 @router.get("/approvals")
 async def list_approvals(
-    principal: Reader, s: DbSession, c: Deps, page: PageArgs, status: Annotated[list[ApprovalStatus] | None, Query()] = None
+    principal: Reader,
+    s: DbSession,
+    c: Deps,
+    page: PageArgs,
+    status: Annotated[list[ApprovalStatus] | None, Query()] = None,
 ) -> dict[str, Any]:
     query = select(ApprovalRequest)
     if status:

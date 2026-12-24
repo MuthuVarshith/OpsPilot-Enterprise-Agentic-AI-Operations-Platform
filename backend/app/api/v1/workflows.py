@@ -326,5 +326,5 @@ async def stream(websocket: WebSocket, workflow_id: uuid.UUID) -> None:
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
-        with suppress(RuntimeError):
+        with suppress(RuntimeError, WebSocketDisconnect):
             await websocket.close()
