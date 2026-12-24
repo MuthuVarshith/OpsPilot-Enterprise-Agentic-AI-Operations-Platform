@@ -23,6 +23,12 @@ describe('buildTimeline', () => {
     const [column] = buildTimeline({ agents: [], tools: [tool('T9', 0, null, 'rollback_deployment')], approvals: [] }, now)
     expect(column!.title).toBe('Apply fix')
   })
+  it('never shows a negative time when a record is newer than the page clock', () => {
+    const approvals = [{ id: 'p', status: 'pending', created_at: at(5000), decided_at: null, expires_at: at(99_000) }] as Approval[]
+    const columns = buildTimeline({ agents: [], tools: [tool('T1', 5040, null, 'change_incident_status')], approvals }, now - 5500)
+    expect(columns).toHaveLength(1)
+    expect(columns[0]!.duration).toBeGreaterThanOrEqual(0)
+  })
   it('counts a pending approval up to now', () => {
     const approvals = [{ id: 'p', status: 'pending', created_at: at(4000), decided_at: null, expires_at: at(99_000) }] as Approval[]
     const [column] = buildTimeline({ agents: [], tools: [], approvals }, now)

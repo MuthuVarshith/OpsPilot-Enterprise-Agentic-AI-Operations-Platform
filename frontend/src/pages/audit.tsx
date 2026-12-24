@@ -28,7 +28,7 @@ export default function AuditPage() {
             <thead><tr><Th className="pl-4">Time</Th><Th>Who</Th><Th>Action</Th><Th>Outcome</Th><Th>Investigation</Th><Th><span className="sr-only">Details</span></Th></tr></thead>
             <tbody>{page.items.map((e) => (
               <Fragment key={e.id}>
-                <tr><Td className="pl-4 whitespace-nowrap tabular-nums">{time.format(new Date(e.created_at))}</Td><Td className="[overflow-wrap:anywhere]">{e.actor}</Td><Td className="font-mono text-[0.8125rem] whitespace-nowrap">{e.action}</Td><Td><StatusTag status={e.outcome} /></Td>
+                <tr><Td className="pl-4 whitespace-nowrap tabular-nums">{time.format(new Date(e.created_at))}</Td><Td className="min-w-60 [overflow-wrap:anywhere]">{e.actor}</Td><Td className="font-mono text-[0.8125rem] whitespace-nowrap">{e.action}</Td><Td><StatusTag status={e.outcome} /></Td>
                   <Td>{e.workflow_id ? <Link className="underline underline-offset-2" to={`/investigations/${e.workflow_id}`}>Open</Link> : 'None'}</Td>
                   <Td className="py-1.5"><Button size="sm" variant="ghost" aria-expanded={open === e.id} onClick={() => setOpen(open === e.id ? null : e.id)}>{open === e.id ? 'Hide' : 'Details'}</Button></Td></tr>
                 {open === e.id && <tr><Td colSpan={6} className="bg-sunken pl-4"><Json value={{ resource: `${e.resource_type} ${e.resource_id ?? ''}`.trim(), ...e.details, correlation_id: e.correlation_id }} /></Td></tr>}

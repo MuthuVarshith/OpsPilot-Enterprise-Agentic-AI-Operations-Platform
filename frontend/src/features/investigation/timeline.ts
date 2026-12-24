@@ -20,7 +20,9 @@ interface Item { lane: string; id: string; start: number; end: number; status: s
  * Turns saved start and end times into columns, one per step. Work that overlapped shares a column. Inside a column the
  * position is the real time. Columns have different scales, because a tool call takes milliseconds and an approval hours.
  */
-export function buildTimeline(workflow: Pick<Workflow, 'agents' | 'tools' | 'approvals'>, now: number): Column[] {
+export function buildTimeline(workflow: Pick<Workflow, 'agents' | 'tools' | 'approvals'>, clock: number): Column[] {
+  // The page's clock ticks once a second, so a record that just arrived can be newer than it.
+  const now = Math.max(clock, ...[...workflow.agents.map((a) => a.started_at), ...workflow.tools.map((t) => t.started_at), ...workflow.approvals.map((a) => a.created_at)].map((t) => new Date(t).getTime() + 1))
   const time = (iso: string | null) => (iso ? new Date(iso).getTime() : now)
   const items: Item[] = [
     ...workflow.agents.map((a) => ({ lane: a.agent, id: a.id, start: time(a.started_at), end: time(a.finished_at), status: a.status, title: a.title })),

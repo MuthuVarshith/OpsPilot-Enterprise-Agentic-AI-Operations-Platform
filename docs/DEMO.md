@@ -31,3 +31,5 @@ Start "Catalogue pages are very slow". Traffic has tripled while autoscaling is 
 **Reset the lab** on the overview makes all services healthy again. Starting a scenario also resets the lab, so finish one before starting the next.
 
 From a terminal: `python3 scripts/demo.py --url http://localhost:8080` runs all three and prints each step.
+
+To record the video again: `node scripts/record_demo.mjs`. It drives a real browser through the steps above and needs ffmpeg.
