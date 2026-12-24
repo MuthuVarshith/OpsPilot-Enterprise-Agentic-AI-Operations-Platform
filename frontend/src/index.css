@@ -1,0 +1,169 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/schibsted-grotesk';
+@import '@fontsource-variable/spline-sans-mono';
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --background: #eef2f1;
+  --surface: #ffffff;
+  --sunken: #f6f8f8;
+  --foreground: #12211f;
+  --muted-foreground: #52635f;
+  --border: #d3dcda;
+  --primary: #0b5551;
+  --primary-foreground: #ffffff;
+  --primary-soft: #dcebe9;
+  --ring: #0b7a74;
+  --critical: #b3231d;
+  --critical-soft: #fbe6e4;
+  --warning: #8a5300;
+  --warning-soft: #fcefd6;
+  --good: #1b6b3a;
+  --good-soft: #dff1e5;
+  --hypothesis: #9a5b10;
+  --chart-1: #00897b;
+  --chart-2: #c2701c;
+}
+
+.dark {
+  --background: #0f1716;
+  --surface: #17211f;
+  --sunken: #121b1a;
+  --foreground: #e6eeec;
+  --muted-foreground: #9db0ac;
+  --border: #2c3b38;
+  --primary: #6fd0c6;
+  --primary-foreground: #06211f;
+  --primary-soft: #1d3a37;
+  --ring: #6fd0c6;
+  --critical: #ff9a92;
+  --critical-soft: #45201e;
+  --warning: #f2bd66;
+  --warning-soft: #3f2f12;
+  --good: #83d6a0;
+  --good-soft: #1c3b28;
+  --hypothesis: #e6ab63;
+  --chart-1: #00a190;
+  --chart-2: #cf7b22;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-ring: var(--ring);
+  --color-critical: var(--critical);
+  --color-critical-soft: var(--critical-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-hypothesis: var(--hypothesis);
+  --font-sans: 'Schibsted Grotesk Variable', system-ui, sans-serif;
+  --font-mono: 'Spline Sans Mono Variable', ui-monospace, monospace;
+  --radius-sm: 3px;
+  --radius-md: 5px;
+  --radius-lg: 8px;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+  h1,
+  h2,
+  h3 {
+    font-weight: 650;
+    letter-spacing: -0.011em;
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+}
+
+/* How certain something is decides how its edge is drawn, everywhere in the product. */
+@layer components {
+  .edge-fact {
+    border-left: 4px solid var(--primary);
+  }
+  .edge-observation {
+    border-left: 4px dotted var(--muted-foreground);
+  }
+  .edge-hypothesis {
+    border-left: 4px dashed var(--hypothesis);
+  }
+  .edge-outcome {
+    border-left: 7px double var(--primary);
+  }
+  .report {
+    max-width: 78ch;
+  }
+  .report h1 {
+    font-size: 1.5rem;
+    margin-bottom: 0.75rem;
+  }
+  .report h2 {
+    font-size: 1.15rem;
+    margin: 1.75rem 0 0.5rem;
+  }
+  .report h3 {
+    margin: 1.1rem 0 0.35rem;
+  }
+  .report p,
+  .report ul {
+    margin: 0.5rem 0;
+  }
+  .report ul {
+    list-style: disc;
+    padding-left: 1.25rem;
+  }
+  .report blockquote {
+    border-left: 3px solid var(--border);
+    padding-left: 0.75rem;
+    color: var(--muted-foreground);
+    overflow-wrap: anywhere;
+  }
+  .report table {
+    display: block;
+    overflow-x: auto;
+    border-collapse: collapse;
+    margin: 0.75rem 0;
+    font-size: 0.875rem;
+  }
+  .report th,
+  .report td {
+    border: 1px solid var(--border);
+    padding: 0.3rem 0.6rem;
+    text-align: left;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

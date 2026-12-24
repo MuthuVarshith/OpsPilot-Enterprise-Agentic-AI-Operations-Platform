@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
 
 from app.api.deps import DbSession, Deps, PageArgs, allow
@@ -42,11 +42,11 @@ def approval_out(a: ApprovalRequest, obstacle: str | None) -> dict[str, Any]:
 
 @router.get("/approvals")
 async def list_approvals(
-    principal: Reader, s: DbSession, c: Deps, page: PageArgs, status: ApprovalStatus | None = None
+    principal: Reader, s: DbSession, c: Deps, page: PageArgs, status: Annotated[list[ApprovalStatus] | None, Query()] = None
 ) -> dict[str, Any]:
     query = select(ApprovalRequest)
     if status:
-        query = query.where(ApprovalRequest.status == status)
+        query = query.where(ApprovalRequest.status.in_(status))
     total = await s.scalar(select(func.count()).select_from(query.subquery()))
     rows = (
         await s.scalars(
