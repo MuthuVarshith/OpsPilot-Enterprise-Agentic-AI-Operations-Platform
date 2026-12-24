@@ -287,7 +287,10 @@ class KnowledgeService:
                     c.id: c for c in await s.scalars(select(DocumentChunk).where(DocumentChunk.id.in_(best)))
                 }
                 text_hits = set(by_text)
-                return [self._hit(chunks[c], by_vector.get(c), scores[c], c in text_hits) for c in best]
+                meaning = "shared words" if index and index.model == HASHING_MODEL else "meaning"
+                return [
+                    self._hit(chunks[c], by_vector.get(c), scores[c], c in text_hits, meaning) for c in best
+                ]
 
     @staticmethod
     def _vector_sql(dimension: int, categories: list[str] | None, source: str | None) -> TextClause:
@@ -305,9 +308,11 @@ class KnowledgeService:
         """)  # noqa: S608
 
     @staticmethod
-    def _hit(c: DocumentChunk, similarity: float | None, score: float, by_text: bool) -> SearchHit:
+    def _hit(
+        c: DocumentChunk, similarity: float | None, score: float, by_text: bool, meaning: str
+    ) -> SearchHit:
         d = c.document
-        matched = ([] if similarity is None else ["meaning"]) + (["words"] if by_text else [])
+        matched = ([] if similarity is None else [meaning]) + (["keywords"] if by_text else [])
         return SearchHit(
             chunk_id=c.id,
             document_id=d.id,

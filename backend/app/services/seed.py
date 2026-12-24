@@ -56,6 +56,21 @@ async def seed_roles(db: Database) -> None:
             s.add(role)
 
 
+async def seed_first_admin(db: Database, settings: Settings) -> None:
+    """Outside demo mode, the first account comes from ADMIN_EMAIL and SEED_PASSWORD. It is never changed later."""
+    async with db.session() as s:
+        if await s.scalar(select(User.id).limit(1)) is not None:
+            return
+        if not settings.admin_email or not settings.seed_password:
+            log.warning(
+                "no_accounts", reason="Set ADMIN_EMAIL and SEED_PASSWORD to create the first administrator"
+            )
+            return
+        role = await s.scalar(select(Role.id).where(Role.name == RoleName.ADMIN))
+        hashed = await hash_password(settings.seed_password.get_secret_value())
+        s.add(User(email=settings.admin_email, full_name="Administrator", role_id=role, password_hash=hashed))
+
+
 async def seed_demo(db: Database, settings: Settings) -> None:
     configured = settings.seed_password.get_secret_value() if settings.seed_password else None
     async with db.session() as s:

@@ -6,12 +6,15 @@ import uuid
 import pytest
 import uvicorn
 import websockets
+from pydantic import SecretStr
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.container import Container
 from app.core.config import Settings
 from app.main import create_app
 from app.models import Incident, User
+from app.services.seed import seed_first_admin
 from tests.conftest import PASSWORD, Api, Start, add_user, client_for, running, signed_in
 
 NEW = {"title": "Printer on fire", "description": "Smoke is coming out of the printer"}
@@ -261,3 +264,31 @@ def test_production_refuses_weak_settings():
         with pytest.raises(ValueError, match="production"):
             Settings(_env_file=None, environment="production", **bad)
     Settings(_env_file=None, environment="production", jwt_secret="x" * 40, cookie_secure=True)
+
+
+async def test_service_catalogue_is_managed_by_admins(admin: Api, operator: Api):
+    body = {"kind": "api", "description": "Sends mail", "owner_team": "core", "depends_on": ["orders-db"]}
+    path = "/services/mail-api-test"
+    assert (await operator.request("PUT", path, json=body)).status_code == 403
+    for bad in (
+        {"depends_on": ["nope"]},
+        {"depends_on": ["mail-api-test"]},
+        {"health_url": "file:///etc/passwd"},
+    ):
+        assert (await admin.request("PUT", path, json={**body, **bad})).status_code in (400, 422)
+    await admin.ok("PUT", path, json=body)
+    await admin.ok(
+        "PUT", path, json={**body, "owner_team": "platform", "health_url": "https://mail.example/healthz"}
+    )
+    saved = next(x for x in (await admin.ok("GET", "/services"))["items"] if x["name"] == "mail-api-test")
+    assert saved["owner_team"] == "platform"
+    assert saved["depends_on"] == ["orders-db"]
+
+
+async def test_first_admin_is_created_once(container: Container):
+    settings = container.settings.model_copy(
+        update={"admin_email": "root@example.com", "seed_password": SecretStr("a long password")}
+    )
+    await seed_first_admin(container.db, settings)  # accounts exist, so nothing happens
+    async with container.db.session() as s:
+        assert await s.scalar(select(User.id).where(User.email == "root@example.com")) is None

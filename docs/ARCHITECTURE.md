@@ -55,7 +55,8 @@ stateDiagram-v2
   root_cause --> remediation
   remediation --> approval: sensitive action proposed
   remediation --> incident_update: nothing to execute
-  approval --> execute: approved
+  approval --> baseline: approved
+  baseline --> execute
   approval --> incident_update: rejected or expired
   execute --> verify
   verify --> root_cause: not recovered and attempts left
@@ -64,7 +65,7 @@ stateDiagram-v2
   report --> [*]
 ```
 
-Agents never call each other. Each one reads typed state, returns typed state, and the graph routes.
+`baseline` measures the service right before the change, so the result can be compared with it. Agents never call each other. Each one reads typed state, returns typed state, and the graph routes.
 
 - **Shared state** is `WorkflowState` in `app/orchestration/state.py`. Parallel branches write to reducer fields, so
   they cannot overwrite each other.
@@ -86,7 +87,7 @@ Agents never call each other. Each one reads typed state, returns typed state, a
 | Infrastructure Health | metrics, status, health, dependencies, deployments, containers, config changes | `Findings` |
 | Knowledge Retrieval | document search, chunk, previous resolutions | `Findings` |
 | Root Cause Analysis | none | `RootCauseReport` |
-| Remediation Planning | none; may only name registered actions | `RemediationProposal` |
+| Remediation Planning | none; may only name registered actions. The workflow reads the current version, settings and replicas for it | `RemediationProposal` |
 | Verification | the read-only infrastructure and log tools | `VerificationReport` |
 
 ### Facts, observations, hypotheses, outcomes
@@ -173,4 +174,5 @@ through the same adapter interfaces as the live systems, and every result is lab
 
 - The workflow engine runs inside the API process. Several API processes are safe because of leases, but heavy
   use would call for a separate worker.
+- Confidence rules are simple caps, not a statistical calibration.
 - Free LLM tiers have low request limits. A full investigation makes roughly 15 to 30 calls.

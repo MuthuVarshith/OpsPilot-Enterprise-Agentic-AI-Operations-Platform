@@ -32,7 +32,7 @@ from app.security.rate_limit import RateLimiter
 from app.security.tokens import TokenService
 from app.services.approvals import ApprovalService
 from app.services.events import EventBus
-from app.services.seed import seed_demo, seed_knowledge, seed_roles
+from app.services.seed import seed_demo, seed_first_admin, seed_knowledge, seed_roles
 from app.services.workflows import WorkflowService
 from app.tools.base import ToolDeps, ToolRegistry
 from app.tools.catalog import build_registry
@@ -165,6 +165,8 @@ async def build_container(
         await seed_roles(db)
         if settings.demo_mode:
             await seed_demo(db, settings)
+        else:
+            await seed_first_admin(db, settings)
         await sync_tool_definitions(db, registry)
         await load_integrations(db, hub)
         if start:

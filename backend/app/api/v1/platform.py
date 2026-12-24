@@ -6,15 +6,21 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Path, Query
 from sqlalchemy import func, select
 
 from app.api.deps import AnyUser, DbSession, Deps, PageArgs, allow
-from app.core.errors import ConflictError, IntegrationError, NotFoundError, PermissionDeniedError
+from app.core.errors import (
+    ConflictError,
+    IntegrationError,
+    InvalidInputError,
+    NotFoundError,
+    PermissionDeniedError,
+)
 from app.models import AuditEvent, IntegrationConfiguration, Service, Workflow
 from app.models.base import utcnow
 from app.models.enums import ACTIVE_WORKFLOW, Risk
-from app.schemas.api import IntegrationPatch, ScenarioStarted, ToolRunBody
+from app.schemas.api import IntegrationPatch, ScenarioStarted, ServiceBody, ToolRunBody
 from app.security.principal import Principal
 from app.services import incidents, metrics
 from app.services.audit import record_audit
@@ -171,6 +177,40 @@ async def list_services(_: Observer, s: DbSession, c: Deps) -> dict[str, Any]:
             }
         )
     return {"items": items, "mode": c.hub.health.mode}
+
+
+@router.put("/services/{name}", tags=["services"])
+async def save_service(
+    name: Annotated[str, Path(pattern=r"^[a-z0-9][a-z0-9-]{0,62}$")],
+    body: ServiceBody,
+    principal: IntegrationWriter,
+    s: DbSession,
+) -> dict[str, str]:
+    """Add a service to the catalogue, or change it. Agents can only look at and act on services listed here."""
+    wanted = set(body.depends_on)
+    known = {x.name: x for x in await s.scalars(select(Service).where(Service.name.in_(wanted | {name})))}
+    if name in wanted or (missing := wanted - known.keys()):
+        problem = (
+            "A service cannot depend on itself"
+            if name in wanted
+            else f"Unknown services: {', '.join(sorted(missing))}"
+        )
+        raise InvalidInputError(problem)
+    service = known.get(name) or Service(name=name)
+    for field, value in body.model_dump(exclude={"depends_on"}).items():
+        setattr(service, field, value)
+    service.dependencies = [known[d] for d in sorted(wanted)]
+    s.add(service)
+    record_audit(
+        s,
+        actor=principal,
+        action="service.save",
+        resource_type="service",
+        resource_id=name,
+        details=body.model_dump(),
+    )
+    await s.commit()
+    return {"name": name}
 
 
 # -- audit and metrics -----------------------------------------------------------------------------------------

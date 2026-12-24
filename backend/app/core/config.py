@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     refresh_token_days: int = 7
     cookie_secure: bool = False
     seed_password: SecretStr | None = None
+    admin_email: str | None = None
     login_rate_limit: int = 10
     api_rate_limit: int = 600
     trusted_proxy_count: int = 0

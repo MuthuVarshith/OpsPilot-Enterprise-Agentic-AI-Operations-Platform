@@ -71,6 +71,15 @@ class UserPatch(Body):
     is_active: bool | None = None
 
 
+class ServiceBody(Body):
+    kind: str = Field(min_length=1, max_length=40)
+    description: str = Field(min_length=1, max_length=2000)
+    owner_team: str = Field(min_length=1, max_length=100)
+    environment: str = Field(default="production", min_length=1, max_length=40)
+    health_url: str | None = Field(default=None, pattern=r"^https?://[^\s]+$", max_length=500)
+    depends_on: list[str] = Field(default=[], max_length=50)
+
+
 class IncidentCreate(Body):
     title: str = Field(min_length=5, max_length=300)
     description: str = Field(min_length=10, max_length=20_000)

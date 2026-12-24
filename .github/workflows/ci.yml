@@ -1,0 +1,49 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+
+permissions: { contents: read }
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env: { POSTGRES_USER: opspilot, POSTGRES_PASSWORD: opspilot }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U opspilot" --health-interval 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv venv --python 3.12 && uv pip install -r requirements.lock --group dev
+      - run: .venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/mypy app
+      - run: .venv/bin/pytest -n 4
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npm run build && npm test
+
+  browser:
+    runs-on: ubuntu-latest
+    env: { INSTALL_EMBEDDINGS: "false", EMBEDDING_BACKEND: hashing, VERIFICATION_INTERVAL_SECONDS: "2" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: env | grep -E '^(INSTALL|EMBEDDING|VERIFICATION)' > .env && docker compose up --build --detach --wait web
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && npx playwright install --with-deps chromium && E2E_URL=http://localhost:8080 npm run e2e
+        working-directory: frontend
+      - if: failure()
+        run: docker compose logs api
