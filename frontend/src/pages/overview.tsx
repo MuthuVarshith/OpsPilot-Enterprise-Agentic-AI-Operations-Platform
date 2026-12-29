@@ -38,7 +38,7 @@ export default function OverviewPage() {
 }
 
 function OpenIncidents() {
-  const query = useIncidents({ status: ['open', 'investigating', 'awaiting_approval', 'remediating', 'escalated'], limit: 8 })
+  const query = useIncidents({ kind: 'incident', status: ['open', 'investigating', 'awaiting_approval', 'remediating', 'escalated'], limit: 8 })
   return (
     <Panel flush title={query.data ? `${query.data.total} open ${query.data.total === 1 ? 'incident' : 'incidents'}` : 'Open incidents'} action={<Link className="text-sm text-primary underline underline-offset-2" to="/incidents">All incidents</Link>}>
       <Loaded query={query}>{(page) => page.items.length ? (

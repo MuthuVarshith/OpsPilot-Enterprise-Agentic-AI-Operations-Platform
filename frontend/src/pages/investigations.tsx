@@ -20,7 +20,7 @@ export default function InvestigationsPage() {
       <Panel flush><Loaded query={query}>{(page) => page.items.length ? (
         <>
           <Table>
-            <thead><tr><Th className="pl-4">Incident</Th><Th>Status</Th><Th>Step</Th><Th>Working time</Th><Th>Model</Th><Th>Started</Th></tr></thead>
+            <thead><tr><Th className="pl-4">Ticket</Th><Th>Status</Th><Th>Step</Th><Th>Working time</Th><Th>Model</Th><Th>Started</Th></tr></thead>
             <tbody>{page.items.map((w) => (
               <tr key={w.id} className="hover:bg-sunken">
                 <Td className="min-w-64 pl-4"><Link className="font-medium underline-offset-2 hover:underline" to={`/investigations/${w.id}`}>{w.incident_title}</Link><div className="text-muted-foreground">{w.incident_reference}, started by {w.requested_by}</div></Td>

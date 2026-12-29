@@ -30,7 +30,7 @@ dependencies = [
 embeddings = ["sentence-transformers>=3"]
 
 [dependency-groups]
-dev = ["pytest>=8", "pytest-asyncio>=0.24", "pytest-xdist>=3.6", "ruff>=0.6", "mypy>=1.11", "reportlab>=4", "respx>=0.21"]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "pytest-xdist>=3.6", "ruff>=0.6", "mypy>=1.11", "python-dateutil>=2.9", "reportlab>=4", "respx>=0.21"]
 
 [tool.setuptools]
 packages = []
@@ -40,13 +40,13 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
 testpaths = ["tests"]
-pythonpath = [".", "../infra/demo-lab"]
+pythonpath = [".", "../infra/demo-lab", "../infra/sandbox-runner"]
 filterwarnings = ["ignore::DeprecationWarning"]
 
 [tool.ruff]
 line-length = 110
 target-version = "py312"
-src = [".", "../infra/demo-lab"]
+src = [".", "../infra/demo-lab", "../infra/sandbox-runner"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "ASYNC", "S", "RUF"]

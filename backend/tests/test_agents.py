@@ -131,7 +131,7 @@ def test_no_agent_can_reach_an_action_tool(container: Container):
         for name in agent.allowed_tools:
             spec = container.registry.get(name)
             assert spec is not None and spec.risk is Risk.READ_ONLY
-    assert len(AGENTS) == 7
+    assert len(AGENTS) == 9  # seven for incidents, two for bugs
     assert not RemediationAgent.allowed_tools and KnowledgeAgent.allowed_tools
 
 

@@ -4,6 +4,7 @@ from enum import StrEnum
 class RoleName(StrEnum):
     ADMIN = "admin"
     OPERATOR = "operator"
+    TESTER = "tester"
     VIEWER = "viewer"
 
 
@@ -22,6 +23,18 @@ class IncidentStatus(StrEnum):
     RESOLVED = "resolved"
     ESCALATED = "escalated"
     CLOSED = "closed"
+
+
+class TicketKind(StrEnum):
+    """An incident is about a running service. A bug is about the code of a project."""
+
+    INCIDENT = "incident"
+    BUG = "bug"
+
+
+class ProjectSource(StrEnum):
+    SAMPLE = "sample"
+    GITHUB = "github"
 
 
 class IncidentType(StrEnum):

@@ -25,6 +25,16 @@ jobs:
       - run: .venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/mypy app
       - run: .venv/bin/pytest -n 4
 
+  sandbox:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: infra/sandbox-runner } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv venv --python 3.12 && uv pip install "fastapi>=0.115" "httpx>=0.27" "pytest>=8" "pytest-asyncio>=0.24" "ruff>=0.6"
+      - run: .venv/bin/ruff check . && .venv/bin/ruff format --check .
+      - run: docker pull -q python:3.12-slim && .venv/bin/pytest
+
   frontend:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: frontend } }
@@ -40,10 +50,10 @@ jobs:
     env: { INSTALL_EMBEDDINGS: "false", EMBEDDING_BACKEND: hashing, VERIFICATION_INTERVAL_SECONDS: "2" }
     steps:
       - uses: actions/checkout@v4
-      - run: env | grep -E '^(INSTALL|EMBEDDING|VERIFICATION)' > .env && docker compose up --build --detach --wait web
+      - run: env | grep -E '^(INSTALL|EMBEDDING|VERIFICATION)' > .env && docker compose up --build --detach --wait web sandbox-runner
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci && npx playwright install --with-deps chromium && E2E_URL=http://localhost:8080 npm run e2e
         working-directory: frontend
       - if: failure()
-        run: docker compose logs api
+        run: docker compose logs api sandbox-runner

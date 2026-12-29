@@ -1,0 +1,6 @@
+extend = "../../backend/pyproject.toml"
+src = ["."]
+
+[lint]
+# This service exists to start processes, and the paths are inside the containers.
+extend-ignore = ["S603", "S607", "S108", "ASYNC109"]

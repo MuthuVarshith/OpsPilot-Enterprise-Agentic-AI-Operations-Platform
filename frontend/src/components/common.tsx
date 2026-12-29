@@ -2,6 +2,7 @@ import {
   Ban, Check, CircleAlert, CircleDashed, CircleDot, CircleHelp, Clock, Hand, LoaderCircle, Pause, TriangleAlert, X, type LucideIcon,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { asChange, CodeChange } from '@/components/code'
 import { Button } from '@/components/ui/button'
 import { cn, label } from '@/lib/utils'
 import { errorText } from '@/services/api'
@@ -25,6 +26,9 @@ const STATUS: Record<string, [Tone, LucideIcon, string?]> = {
   not_recovered: ['critical', TriangleAlert, 'Not recovered'], no_action: ['neutral', CircleDashed, 'No action taken'], execution_failed: ['critical', X],
   healthy: ['good', Check], degraded: ['warning', TriangleAlert], down: ['critical', X], critical: ['critical', TriangleAlert],
   proposed: ['neutral', CircleDashed], superseded: ['neutral', CircleDashed, 'Replaced'], confirmed: ['good', Check], refuted: ['critical', X, 'Ruled out'],
+  pull_request_opened: ['good', Check, 'Pull request open'], patch_ready: ['good', Check, 'Fix approved'], not_reproduced: ['neutral', CircleDashed, 'Not reproduced'],
+  needs_information: ['warning', CircleHelp, 'Needs more detail'], test_failed: ['warning', TriangleAlert, 'No working test'], no_fix: ['warning', TriangleAlert, 'Reproduced, no fix'],
+  code_not_runnable: ['critical', X, 'Code does not run'], reproduced: ['good', Check], passed: ['good', Check], bad_test: ['neutral', X, 'Test not usable'], no_result: ['warning', CircleHelp],
   success: ['good', Check], failure: ['critical', X], active: ['good', Check], building: ['active', LoaderCircle], retired: ['neutral', Clock],
 }
 
@@ -165,9 +169,11 @@ export function Facts({ items, className }: { items: [string, ReactNode][]; clas
 }
 
 export function Arguments({ value }: { value: Record<string, unknown> }) {
-  const entries = Object.entries(value).filter(([, v]) => v != null)
+  const change = asChange(value)
+  const entries = Object.entries(value).filter(([k, v]) => v != null && !(change && ['edits', 'test', 'body', 'project_id'].includes(k)))
   if (!entries.length) return <p className="text-sm text-muted-foreground">No arguments</p>
   return (
+    <div className="grid min-w-0 gap-3">
     <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
       {entries.map(([k, v]) => (
         <div key={k} className="contents">
@@ -176,6 +182,12 @@ export function Arguments({ value }: { value: Record<string, unknown> }) {
         </div>
       ))}
     </dl>
+    {change && <CodeChange {...change} />}
+    {change && typeof value.body === 'string' && (
+      <details className="text-sm"><summary className="font-medium">Text of the pull request</summary>
+        <pre tabIndex={0} className="mt-2 max-h-96 overflow-auto border bg-sunken p-3 font-mono text-[0.8125rem] leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]">{value.body}</pre></details>
+    )}
+    </div>
   )
 }
 

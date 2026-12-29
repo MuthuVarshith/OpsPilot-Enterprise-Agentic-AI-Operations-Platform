@@ -11,6 +11,7 @@ import { ApiError } from '@/services/api'
 const OverviewPage = lazy(() => import('@/pages/overview'))
 const IncidentsPage = lazy(() => import('@/pages/incidents'))
 const IncidentPage = lazy(() => import('@/pages/incident'))
+const BugsPage = lazy(() => import('@/pages/bugs'))
 const InvestigationsPage = lazy(() => import('@/pages/investigations'))
 const WorkspacePage = lazy(() => import('@/pages/workspace'))
 const ApprovalsPage = lazy(() => import('@/pages/approvals'))
@@ -40,6 +41,7 @@ function Pages() {
           <Route index element={<OverviewPage />} />
           <Route path="incidents" element={<IncidentsPage />} />
           <Route path="incidents/:id" element={<IncidentPage />} />
+          <Route path="bugs" element={<BugsPage />} />
           <Route path="investigations" element={<InvestigationsPage />} />
           <Route path="investigations/:id" element={<WorkspacePage />} />
           <Route path="approvals" element={<ApprovalsPage />} />

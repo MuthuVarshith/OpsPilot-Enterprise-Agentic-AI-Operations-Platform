@@ -1,0 +1,38 @@
+[
+  {
+    "id": "discount",
+    "note": "A wrong price at the edge of a rule",
+    "title": "No discount on an order of exactly 100.00",
+    "description": "The shop page says that orders of 100.00 or more get 10 percent off. I ordered one lamp for 100.00 and paid the full price. With a second small item in the basket the discount appeared.",
+    "steps": "Put one item for 100.00 in the basket and look at the total. In code, with prices in cents:\n>>> from tidyshop.pricing import order_total\n>>> order_total([(10000, 1)])",
+    "expected": "9000, because orders of 100.00 or more get 10 percent off",
+    "actual": "10000"
+  },
+  {
+    "id": "reviews",
+    "note": "A crash on missing data",
+    "title": "Product page crashes for a new product",
+    "description": "Opening the page of a product that nobody has reviewed yet shows an error page. Products with reviews are fine.",
+    "steps": "Open a product without reviews. In code:\n>>> from tidyshop.reviews import average_rating\n>>> average_rating([])",
+    "expected": "0 stars for a product without reviews",
+    "actual": "An error page: ZeroDivisionError"
+  },
+  {
+    "id": "pages",
+    "note": "An empty page at the end. The built-in rule engine finds no fix for this one, a language model can",
+    "title": "Last catalogue page is empty",
+    "description": "With 40 products and 20 per page the catalogue shows 3 pages, and page 3 has nothing on it. With 45 products everything looks right.",
+    "steps": "Open a category with exactly 40 products and go to the last page. In code:\n>>> from tidyshop.catalogue import page_count\n>>> page_count(40, 20)",
+    "expected": "2 pages for 40 products",
+    "actual": "3 pages, the last one empty"
+  },
+  {
+    "id": "weekend",
+    "note": "A report that turns out to be wrong",
+    "title": "Express parcels are promised for Saturday",
+    "description": "I ordered with express shipping on a Friday and I think the shop promised delivery on Saturday. We do not deliver on weekends.",
+    "steps": "Order with express shipping on Friday 2 January 2026. In code:\n>>> from datetime import date\n>>> from tidyshop.shipping import delivery_date\n>>> delivery_date(date(2026, 1, 2), 'express').isoformat()",
+    "expected": "'2026-01-05', the Monday after",
+    "actual": "Saturday, as far as I remember"
+  }
+]

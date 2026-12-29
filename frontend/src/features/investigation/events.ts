@@ -5,6 +5,8 @@ const STEPS: Record<string, string> = {
   intake: 'Reading the incident', triage: 'Triage', plan: 'Planning the investigation', log_agent: 'Checking logs', infra_agent: 'Checking infrastructure',
   knowledge_agent: 'Searching the knowledge base', aggregate: 'Collecting the evidence', root_cause: 'Ranking possible causes', remediation: 'Planning a fix',
   approval: 'Asking for approval', baseline: 'Measuring before the fix', execute: 'Applying the fix', verify: 'Checking the result',
+  load_code: 'Loading the code', existing_tests: 'Running the existing tests', write_test: 'Writing a test from the ticket', reproduce: 'Trying to reproduce the bug',
+  propose_fix: 'Finding the cause and a fix', check_fix: 'Running all tests with the fix', request_approval: 'Preparing the approval', deliver: 'Handing over the fix', finish: 'Updating the ticket',
   incident_update: 'Updating the incident', report: 'Writing the report',
 }
 export const stepName = (step: string | null) => (step ? (STEPS[step] ?? label(step)) : 'Not started')

@@ -22,6 +22,17 @@ Start "Catalogue pages are very slow". Traffic has tripled while autoscaling is 
 
 This page describes the built-in rule engine, which always answers the same way. A real model may word things differently or choose another valid fix. In the recorded video, Gemini turns autoscaling back on.
 
+## D. A tester reports a bug
+
+1. Sign in as `tester@opspilot.example`, open **Bug tickets**, press **Report a bug** and fill in "No discount on an order of exactly 100.00".
+2. The existing tests run first, then a test written from the ticket. It fails, and **Cause** marks the line `amount > BULK_DISCOUNT_FROM`.
+3. **Before and after** shows the new test failing and then passing, and the ten existing tests passing both times. Every number has a link to the container run it comes from.
+4. As `approver@opspilot.example`, read the change under **Approvals** and approve it. The sample project has no repository, so the fix ends as a patch file.
+
+The other examples: a crash, a wrong report that ends as "not reproduced", and a mistake that the built-in rule engine reproduces but cannot fix. Gemini fixes that one.
+
+The rule engine needs the `>>>` lines in the examples. A language model also reads tickets in plain words.
+
 ## Other things to show
 
 - **Reject** a fix with a comment. Nothing changes, and the incident is escalated.

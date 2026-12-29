@@ -1,5 +1,5 @@
 import {
-  BookOpen, ClipboardList, Gauge, LogOut, Menu, Moon, Plug, ScrollText, Settings, ShieldCheck, Sun, Waypoints, X, type LucideIcon,
+  BookOpen, Bug, ClipboardList, Gauge, LogOut, Menu, Moon, Plug, ScrollText, Settings, ShieldCheck, Sun, Waypoints, X, type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
@@ -11,6 +11,7 @@ import { cn, label } from '@/lib/utils'
 const NAV: { to: string; text: string; icon: LucideIcon; permission?: string }[] = [
   { to: '/', text: 'Overview', icon: Gauge },
   { to: '/incidents', text: 'Incidents', icon: ClipboardList },
+  { to: '/bugs', text: 'Bug tickets', icon: Bug },
   { to: '/investigations', text: 'Investigations', icon: Waypoints },
   { to: '/approvals', text: 'Approvals', icon: ShieldCheck, permission: 'approvals:read' },
   { to: '/knowledge', text: 'Knowledge base', icon: BookOpen },

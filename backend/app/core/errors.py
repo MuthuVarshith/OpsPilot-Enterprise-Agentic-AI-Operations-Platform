@@ -54,3 +54,7 @@ class IntegrationError(AppError):
 
 class NotConfiguredError(IntegrationError):
     status, code = 409, "integration_not_configured"
+
+
+class DependencyUnavailableError(Exception):
+    """Something a workflow needs is down or not set up. The workflow pauses and can be resumed once it is repaired."""

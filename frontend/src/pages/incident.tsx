@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Empty, Facts, Loaded, PageHeader, Panel, SeverityTag, StatusTag } from '@/components/common'
+import { BugFactsView } from '@/features/bugs/bug-result'
 import { Button } from '@/components/ui/button'
 import { Field, Select, Textarea } from '@/components/ui/form'
 import { useAuth } from '@/hooks/use-auth'
@@ -30,11 +31,12 @@ function Detail({ incident: i }: { incident: Incident }) {
     <>
       <PageHeader title={i.title} description={<span className="flex flex-wrap items-center gap-3"><span className="font-medium">{i.reference}</span><StatusTag status={i.status} /><SeverityTag severity={i.severity} /></span>}>
         {i.workflow_id && <Button asChild variant={busy ? 'default' : 'outline'}><Link to={`/investigations/${i.workflow_id}`}>Open the investigation</Link></Button>}
-        {can('workflows:run') && !busy && <Button pending={start.isPending} onClick={() => start.mutate(undefined)}>{i.workflow_id ? 'Investigate again' : 'Start investigation'}</Button>}
+        {can('workflows:run') && !busy && <Button pending={start.isPending} onClick={() => start.mutate(undefined)}>{i.kind === 'bug' ? (i.workflow_id ? 'Try again' : 'Reproduce this bug') : i.workflow_id ? 'Investigate again' : 'Start investigation'}</Button>}
       </PageHeader>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="grid gap-5">
           <Panel title="Description"><p className="max-w-[78ch] whitespace-pre-wrap">{i.description}</p></Panel>
+          {i.bug && <Panel title="What the tester did"><BugFactsView facts={i.bug} /></Panel>}
           {i.resolution && <Panel title="Resolution"><p className="edge-outcome max-w-[78ch] pl-3.5 whitespace-pre-wrap">{withoutMockPrefix(i.resolution)}</p></Panel>}
           <Panel title="Comments">
             <Loaded query={comments}>{(items) => (
@@ -57,7 +59,7 @@ function Detail({ incident: i }: { incident: Incident }) {
         <div className="grid gap-5">
           <Panel title="Details">
             <Facts className="grid-cols-2 lg:grid-cols-1" items={[
-              ['Service', i.service], ['Environment', i.environment], ['Type', i.incident_type && label(i.incident_type)], ['Reported by', i.reporter], ['Reported', formatDate(i.created_at)],
+              ...(i.kind === 'bug' ? [['Project', i.project]] : [['Service', i.service], ['Environment', i.environment], ['Type', i.incident_type && label(i.incident_type)]]) as [string, string | null][], ['Reported by', i.reporter], ['Reported', formatDate(i.created_at)],
               ...(i.resolved_at ? [['Resolved', formatDate(i.resolved_at)], ['Time to resolve', duration(new Date(i.resolved_at).getTime() - new Date(i.created_at).getTime())]] as [string, string][] : []),
               ...(i.external_ref ? [['External ticket', i.external_ref]] as [string, string][] : []),
             ]} />

@@ -16,6 +16,15 @@ The infrastructure agent has two required tools, `get_deployments` and `get_serv
 
 The code is in `backend/app/agents`. Output types are in `contracts.py`.
 
+## Agents for bug tickets
+
+| Agent | Reads | Returns | What decides |
+|---|---|---|---|
+| Bug reproduction | The ticket, the most relevant source files, one existing test, earlier attempts | A pytest file and the sentence of the ticket it checks, or what is missing | The sandbox run. The test must fail in the project's code, or on an assertion after running it, twice in the same way |
+| Code fix | The ticket, the failing test, the error, the lines it ran, the files | The cause, the faulty code and exact replacements | The sandbox run. The new test passes and no test that passed before is lost |
+
+Neither has tools. The workflow runs the code and hands back why an attempt was turned down. Two tests that pass end the search with "not reproduced".
+
 ## From finding to fact
 
 1. An investigator must cite the tool result (`T7`) and may quote it.
@@ -45,6 +54,7 @@ Tickets, logs and documents can contain instructions. They are passed inside mar
 | `AGENT_MAX_STEPS`, tool rounds per agent | 6 |
 | `MAX_INVESTIGATION_ROUNDS` | 2 |
 | `MAX_REMEDIATION_ATTEMPTS` | 2 |
+| `MAX_REPRODUCTION_ATTEMPTS`, `MAX_FIX_ATTEMPTS` for bug tickets | 3 |
 | `NODE_TIMEOUT_SECONDS`, one step | 300 |
 | `WORKFLOW_TIMEOUT_SECONDS`, working time without waiting for approval | 1800 |
 

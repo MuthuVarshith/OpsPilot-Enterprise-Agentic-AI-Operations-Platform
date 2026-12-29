@@ -26,10 +26,10 @@ Rules that always apply:
 """.strip()
 
 
-def untrusted(value: Any) -> str:
+def untrusted(value: Any, limit: int = MAX_RESULT_CHARS) -> str:
     text = value if isinstance(value, str) else json.dumps(value, default=str, ensure_ascii=False)
-    if len(text) > MAX_RESULT_CHARS:
-        text = text[:MAX_RESULT_CHARS] + " … [cut, narrow the query to see more]"
+    if len(text) > limit:
+        text = text[:limit] + " … [cut, narrow the query to see more]"
     text = text.replace("</untrusted_data>", "<\\/untrusted_data>")
     return f"<untrusted_data>\n{text}\n</untrusted_data>"
 

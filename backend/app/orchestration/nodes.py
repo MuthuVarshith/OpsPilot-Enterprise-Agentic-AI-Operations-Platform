@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from langgraph.types import interrupt
 from pydantic import ValidationError
 from sqlalchemy import delete, exists, insert, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.agents import AGENTS, RemediationAgent, RootCauseAgent, TriageAgent, VerificationAgent
 from app.agents.base import AgentRun, InvestigatorAgent
@@ -492,32 +493,7 @@ class WorkflowNodes:
             )
             s.add(plan)
             await s.flush()
-            expires = utcnow() + timedelta(minutes=self._settings.approval_ttl_minutes)
-            for position, a in enumerate(actions, 1):
-                row = RemediationAction(plan_id=plan.id, position=position, **a)
-                s.add(row)
-                await s.flush()
-                request = ApprovalRequest(
-                    workflow_id=workflow_id,
-                    action_id=row.id,
-                    requested_by_id=principal.user_id,
-                    tool_name=a["tool_name"],
-                    arguments=a["arguments"],
-                    arguments_hash=arguments_hash(a["tool_name"], a["arguments"]),
-                    expires_at=expires,
-                )
-                s.add(request)
-                await s.flush()
-                a["approval_id"] = str(request.id)
-                record_audit(
-                    s,
-                    actor=principal,
-                    action="approval.request",
-                    resource_type="approval",
-                    resource_id=request.id,
-                    workflow_id=workflow_id,
-                    details={"tool": a["tool_name"], "arguments": a["arguments"]},
-                )
+            expires = await self._request_decisions(s, workflow_id, plan.id, actions, principal)
             return {
                 "id": str(plan.id),
                 "hypothesis_id": str(plan.hypothesis_id),
@@ -529,6 +505,43 @@ class WorkflowNodes:
                 "actions": actions,
                 "expires_at": expires.isoformat(),
             }
+
+    async def _request_decisions(
+        self,
+        s: AsyncSession,
+        workflow_id: uuid.UUID,
+        plan_id: uuid.UUID,
+        actions: list[dict[str, Any]],
+        principal: Principal,
+    ) -> datetime:
+        """Save the actions, and for each one a request that is bound to its exact arguments."""
+        expires = utcnow() + timedelta(minutes=self._settings.approval_ttl_minutes)
+        for position, a in enumerate(actions, 1):
+            row = RemediationAction(plan_id=plan_id, position=position, **a)
+            s.add(row)
+            await s.flush()
+            request = ApprovalRequest(
+                workflow_id=workflow_id,
+                action_id=row.id,
+                requested_by_id=principal.user_id,
+                tool_name=a["tool_name"],
+                arguments=a["arguments"],
+                arguments_hash=arguments_hash(a["tool_name"], a["arguments"]),
+                expires_at=expires,
+            )
+            s.add(request)
+            await s.flush()
+            a["approval_id"] = str(request.id)
+            record_audit(
+                s,
+                actor=principal,
+                action="approval.request",
+                resource_type="approval",
+                resource_id=request.id,
+                workflow_id=workflow_id,
+                details={"tool": a["tool_name"], "arguments": a["arguments"]},
+            )
+        return expires
 
     async def approval(self, state: WorkflowState) -> WorkflowState:
         """Wait for people. What counts is the approval table, never the value the workflow was resumed with."""

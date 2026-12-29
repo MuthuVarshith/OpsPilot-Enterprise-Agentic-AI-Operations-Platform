@@ -16,8 +16,9 @@ export function ApprovalDecision({ approval }: { approval: Approval }) {
   const [comment, setComment] = useState('')
   const [asked, setAsked] = useState(false)
   const trimmed = comment.trim()
-  const approve = useAction(() => api.post(`/approvals/${approval.id}/approve`, { comment: trimmed || null }), { done: 'Approved. The fix runs now.', refresh: REFRESH })
+  const approve = useAction(() => api.post(`/approvals/${approval.id}/approve`, { comment: trimmed || null }), { done: approval.tool_name === 'open_pull_request' ? 'Approved. Nothing is merged by itself.' : 'Approved. The fix runs now.', refresh: REFRESH })
   const reject = useAction(() => api.post(`/approvals/${approval.id}/reject`, { comment: trimmed }), { done: 'Rejected. Nothing was changed.', refresh: REFRESH })
+  const isCode = approval.tool_name === 'open_pull_request'
   const missing = asked && trimmed.length < 3
 
   return (
@@ -40,7 +41,7 @@ export function ApprovalDecision({ approval }: { approval: Approval }) {
                 {(p) => <Textarea {...p} value={comment} maxLength={1000} className="min-h-16" onChange={(e) => setComment(e.target.value)} />}
               </Field>
               <div className="flex flex-wrap gap-2">
-                <Button pending={approve.isPending} disabled={reject.isPending} onClick={() => approve.mutate(undefined)}>Approve and run</Button>
+                <Button pending={approve.isPending} disabled={reject.isPending} onClick={() => approve.mutate(undefined)}>{isCode ? 'Approve this fix' : 'Approve and run'}</Button>
                 <Button variant="destructive" pending={reject.isPending} disabled={approve.isPending}
                   onClick={() => { setAsked(true); if (trimmed.length >= 3) reject.mutate(undefined) }}>Reject</Button>
               </div>

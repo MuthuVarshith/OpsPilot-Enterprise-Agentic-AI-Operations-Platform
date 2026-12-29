@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ApprovalDecision } from '@/features/approval-card'
+import { BugView } from '@/features/bugs/bug-result'
 import { describeEvent, stepName } from '@/features/investigation/events'
 import { EvidenceList, Hypotheses, modes, PlanView, RetrievedDocuments, Verification } from '@/features/investigation/sections'
 import { ToolDetail } from '@/features/investigation/tool-detail'
@@ -76,6 +77,7 @@ function View({ workflow: w, events, connection }: { workflow: Workflow; events:
   const refresh = [['workflow', w.id], ['incidents'], ['workflows'], ['approvals']]
   const cancel = useAction(() => api.post(`/workflows/${w.id}/cancel`), { done: 'Investigation cancelled', refresh, onDone: () => setCancelling(false) })
   const resume = useAction(() => api.post(`/workflows/${w.id}/resume`), { done: 'Investigation resumed', refresh })
+  const bug = w.kind === 'bug'
   const mocked = w.llm_provider === 'mock' || w.llm.some((l) => l.mocked)
   const tool = w.tools.find((t) => t.ref === selected)
   const pending = w.approvals.filter((a) => a.status === 'pending')
@@ -121,18 +123,20 @@ function View({ workflow: w, events, connection }: { workflow: Workflow; events:
       {pending.length > 0 && (
         <section aria-label="Approval needed" className="mb-5 border-2 border-warning bg-surface p-4">
           <h2 className="mb-3 text-base text-warning">A person has to approve this fix</h2>
+          {bug && plan && <div className="mb-4 text-sm"><p className="max-w-[78ch]">{plan.expected_impact}</p>
+            {plan.prerequisites.length > 0 && <ul className="mt-1 list-disc pl-4 text-warning">{plan.prerequisites.map((p) => <li key={p}>{p}</li>)}</ul>}</div>}
           <div className="grid gap-6">{pending.map((a) => <ApprovalDecision key={a.id} approval={a} />)}</div>
         </section>
       )}
 
       <Panel flush className="mb-5" title={active ? stepName(w.current_node) : 'What happened'}
-        description={active ? (working.length ? `Working now: ${working.join(', ')}` : w.status === 'waiting_approval' ? 'Nothing runs until someone decides' : w.status_reason ?? undefined)
+        description={active ? (working.length ? `Working now: ${working.join(', ')}` : w.status === 'waiting_approval' ? bug ? 'Nothing leaves OpsPilot until someone decides' : 'Nothing runs until someone decides' : w.status_reason ?? undefined)
           : [`${w.agents.length} agent runs and ${w.tools.length} tool calls, ${duration(w.active_seconds * 1000)} of work`, w.status_reason && withoutMockPrefix(w.status_reason)].filter(Boolean).join('. ')}>
         <Trace workflow={w} selected={selected} onSelect={show} />
       </Panel>
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_27rem]">
-        <div className="grid min-w-0 gap-5">
+        {bug ? <BugView workflow={w} active={active} mock={mock} onSelect={show} /> : <div className="grid min-w-0 gap-5">
           {w.verification && <Panel title="Result of the fix" action={mock}><Verification result={w.verification} onSelect={show} /></Panel>}
           <Panel title="Possible causes" action={w.hypotheses.length ? mock : undefined}>
             {w.hypotheses.length ? <Hypotheses items={w.hypotheses} onSelect={show} /> : <p className="text-sm text-muted-foreground">{active ? 'Causes appear once the evidence is in.' : 'No cause was found.'}</p>}
@@ -142,14 +146,14 @@ function View({ workflow: w, events, connection }: { workflow: Workflow; events:
             {w.evidence.length ? <EvidenceList items={w.evidence} highlight={highlight} onSelect={show} /> : <p className="text-sm text-muted-foreground">{active ? 'The agents are still collecting evidence.' : 'No evidence was collected.'}</p>}
           </Panel>
           <Panel title="Documents found"><RetrievedDocuments tools={w.tools} evidence={w.evidence} onSelect={show} /></Panel>
-        </div>
+        </div>}
 
         <aside id="inspector" className="min-w-0 border bg-surface xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto">
           <Tabs value={tab} onValueChange={setTab}>
             <TabsList className="sticky top-0 z-10 bg-surface px-4 pt-1.5">
               <TabsTrigger value="activity">Activity</TabsTrigger>
               <TabsTrigger value="tools">Tool calls ({w.tools.length})</TabsTrigger>
-              <TabsTrigger value="triage">Triage</TabsTrigger>
+              {!bug && <TabsTrigger value="triage">Triage</TabsTrigger>}
               <TabsTrigger value="run">Run details</TabsTrigger>
             </TabsList>
             <TabsContent value="activity" className="p-4"><Activity events={events} /></TabsContent>

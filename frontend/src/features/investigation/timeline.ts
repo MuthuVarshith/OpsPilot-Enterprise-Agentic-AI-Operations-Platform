@@ -6,12 +6,12 @@ export interface Column { key: string; title: string; duration: number; running:
 
 export const LANES: [string, string][] = [
   ['workflow', 'Workflow'], ['triage_agent', 'Triage'], ['log_agent', 'Logs'], ['infra_agent', 'Infrastructure'], ['knowledge_agent', 'Knowledge'],
-  ['root_cause_agent', 'Root cause'], ['remediation_agent', 'Remediation'], ['approval', 'Approval'], ['verification_agent', 'Verification'],
+  ['root_cause_agent', 'Root cause'], ['remediation_agent', 'Remediation'], ['reproduction_agent', 'Reproduction'], ['fix_agent', 'Fix'], ['approval', 'Approval'], ['verification_agent', 'Verification'],
 ]
 const STEP_TITLES: Record<string, string> = {
-  triage_agent: 'Triage', root_cause_agent: 'Causes', remediation_agent: 'Plan', verification_agent: 'Verify', approval: 'Approval',
+  triage_agent: 'Triage', root_cause_agent: 'Causes', remediation_agent: 'Plan', verification_agent: 'Verify', approval: 'Approval', reproduction_agent: 'Write test', fix_agent: 'Write fix',
 }
-const SENSITIVE = new Set(['restart_service', 'rollback_deployment', 'update_service_config', 'scale_service'])
+const SENSITIVE = new Set(['restart_service', 'rollback_deployment', 'update_service_config', 'scale_service', 'open_pull_request'])
 const MARK = 13
 
 interface Item { lane: string; id: string; start: number; end: number; status: string; title: string; mark?: { ref: string; tool: string } }
@@ -67,7 +67,7 @@ export function buildTimeline(workflow: Pick<Workflow, 'agents' | 'tools' | 'app
     const names = [...new Set(group.map((i) => i.lane))]
     const agents = names.filter((n) => n !== 'workflow')
     const title = agents.length > 1 ? 'Investigate' : agents[0] ? (STEP_TITLES[agents[0]] ?? 'Investigate')
-      : group.some((i) => SENSITIVE.has(i.title)) ? 'Apply fix' : 'Update'
+      : group.some((i) => SENSITIVE.has(i.title)) ? 'Apply fix' : group.some((i) => i.title === 'run_tests_in_sandbox') ? 'Run tests' : 'Update'
     const second = agents[0] === 'triage_agent' && triaged
     triaged ||= agents[0] === 'triage_agent'
     const most = Math.max(1, ...Object.values(lanes).map((l) => l.marks.length))

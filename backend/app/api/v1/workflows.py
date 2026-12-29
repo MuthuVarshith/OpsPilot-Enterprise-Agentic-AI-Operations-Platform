@@ -37,6 +37,7 @@ def _summary(w: Workflow) -> dict[str, Any]:
     return {
         "id": w.id,
         "incident_id": w.incident_id,
+        "kind": w.incident.kind,
         "incident_reference": w.incident.reference,
         "incident_title": w.incident.title,
         "status": w.status,
@@ -121,6 +122,8 @@ async def get_workflow(workflow_id: uuid.UUID, principal: Reader, s: DbSession, 
         **_summary(w),
         "triage": w.triage,
         "verification": w.verification,
+        "bug": w.incident.bug,
+        "bug_result": w.bug_result,
         "has_report": w.report_markdown is not None,
         "agents": [
             {

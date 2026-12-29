@@ -52,3 +52,11 @@ it('gives viewers no buttons', () => {
   show()
   expect(screen.queryByRole('button')).not.toBeInTheDocument()
 })
+
+it('shows a code fix as the lines that change', () => {
+  show({ tool_name: 'open_pull_request', arguments: { title: 'Fix BUG-1', body: 'The text', edits: [{ path: 'shop/price.py', old: 'if a > 100:', new: 'if a >= 100:' }], test: { path: 'tests/test_bug_1.py', content: 'def test_it(): ...\n' } } })
+  expect(screen.getByText('- if a > 100:')).toBeInTheDocument()
+  expect(screen.getByText('+ if a >= 100:')).toBeInTheDocument()
+  expect(screen.getByText('tests/test_bug_1.py, new file')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Approve this fix' })).toBeInTheDocument()
+})

@@ -1,10 +1,11 @@
-"""The seven agents. Each has one job, its own tools and its own output type."""
+"""The agents: seven for incidents and two for bugs. Each has one job, its own tools and its own output type."""
 
 from __future__ import annotations
 
 from typing import Any
 
 from app.agents.base import Agent, AgentRun, InvestigatorAgent, ToolUsingAgent, untrusted
+from app.agents.code_agents import FixAgent, ReproductionAgent
 from app.agents.contracts import (
     InvestigationPlan,
     RemediationProposal,
@@ -158,5 +159,7 @@ AGENTS: dict[str, Agent] = {
         RootCauseAgent(),
         RemediationAgent(),
         VerificationAgent(),
+        ReproductionAgent(),
+        FixAgent(),
     )
 }

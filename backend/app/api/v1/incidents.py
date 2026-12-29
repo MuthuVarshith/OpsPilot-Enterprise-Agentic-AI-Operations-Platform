@@ -9,7 +9,7 @@ from sqlalchemy import func, or_, select
 from app.api.deps import DbSession, Deps, PageArgs, allow
 from app.core.errors import ConflictError
 from app.models import Incident, IncidentComment, Service, Workflow
-from app.models.enums import ACTIVE_WORKFLOW, IncidentStatus, IncidentType, Severity
+from app.models.enums import ACTIVE_WORKFLOW, IncidentStatus, IncidentType, Severity, TicketKind
 from app.schemas.api import (
     CommentBody,
     CommentOut,
@@ -32,6 +32,9 @@ def incident_out(i: Incident, workflow: tuple[uuid.UUID, str] | None = None) -> 
     return IncidentOut(
         id=i.id,
         reference=i.reference,
+        kind=i.kind,
+        project=i.project.name if i.project else None,
+        bug=i.bug,
         title=i.title,
         description=i.description,
         status=i.status,
@@ -71,6 +74,7 @@ async def list_incidents(
     _: Reader,
     s: DbSession,
     page: PageArgs,
+    kind: TicketKind | None = None,
     status: Annotated[list[IncidentStatus] | None, Query()] = None,
     severity: Annotated[list[Severity] | None, Query()] = None,
     incident_type: IncidentType | None = None,
@@ -78,6 +82,8 @@ async def list_incidents(
     q: Annotated[str | None, Query(max_length=200)] = None,
 ) -> Page[IncidentOut]:
     query = select(Incident)
+    if kind:
+        query = query.where(Incident.kind == kind)
     if status:
         query = query.where(Incident.status.in_(status))
     if severity:
@@ -93,7 +99,7 @@ async def list_incidents(
             Incident.title.icontains(q, autoescape=True),
             Incident.description.icontains(q, autoescape=True),
         ]
-        digits = q.upper().removeprefix("INC-")
+        digits = q.upper().removeprefix("INC-").removeprefix("BUG-")
         if digits.isdigit() and len(digits) < 10:
             conditions.append(Incident.number == int(digits))
         query = query.where(or_(*conditions))

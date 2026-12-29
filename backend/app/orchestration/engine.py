@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import time
 import uuid
+from collections.abc import Mapping
 from datetime import timedelta
 from typing import Any
 
@@ -15,11 +16,12 @@ from sqlalchemy import exists, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from app.core.config import Settings
+from app.core.errors import DependencyUnavailableError
 from app.database.session import Database
 from app.llm.interfaces.types import LLMUnavailableError
 from app.models import ApprovalRequest, Workflow, WorkflowCheckpoint
 from app.models.base import utcnow
-from app.models.enums import ACTIVE_WORKFLOW, ApprovalStatus, IncidentStatus, WorkflowStatus
+from app.models.enums import ACTIVE_WORKFLOW, ApprovalStatus, IncidentStatus, TicketKind, WorkflowStatus
 from app.models.incidents import Incident
 from app.observability.logging import get_logger
 from app.observability.tracing import span
@@ -40,9 +42,9 @@ class WorkflowEngine:
         settings: Settings,
         db: Database,
         events: EventBus,
-        graph: CompiledStateGraph[Any, Any, Any, Any],
+        graphs: Mapping[TicketKind, CompiledStateGraph[Any, Any, Any, Any]],
     ) -> None:
-        self._settings, self._db, self._events, self._graph = settings, db, events, graph
+        self._settings, self._db, self._events, self._graphs = settings, db, events, graphs
         self.runner_id = uuid.uuid4().hex
         self._slots = asyncio.Semaphore(settings.max_concurrent_workflows)
         self._tasks: dict[uuid.UUID, asyncio.Task[None]] = {}
@@ -182,10 +184,10 @@ class WorkflowEngine:
                 try:
                     await self._events.emit(workflow_id, "workflow.status", status=WorkflowStatus.RUNNING)
                     with span("workflow.run", workflow_id=workflow_id):
-                        status = await self._advance(workflow_id, workflow.active_seconds)
+                        status = await self._advance(workflow, workflow.active_seconds)
                 except LLMUnavailableError as exc:
                     status, reason = WorkflowStatus.PAUSED, str(exc)
-                except StepTimeoutError as exc:
+                except (StepTimeoutError, DependencyUnavailableError) as exc:
                     status, reason = WorkflowStatus.PAUSED, str(exc)
                 except WorkflowTimeoutError as exc:
                     reason = str(exc)
@@ -209,9 +211,10 @@ class WorkflowEngine:
             self._cancelled.discard(workflow_id)
             await self._cancel_idle(workflow_id)
 
-    async def _advance(self, workflow_id: uuid.UUID, used: float) -> WorkflowStatus:
+    async def _advance(self, workflow: Workflow, used: float) -> WorkflowStatus:
+        workflow_id, graph = workflow.id, self._graphs[TicketKind(workflow.incident.kind)]
         config: Any = {"configurable": {"thread_id": str(workflow_id)}, "recursion_limit": 60}
-        snapshot = await self._graph.aget_state(config)
+        snapshot = await graph.aget_state(config)
         if not snapshot.values:
             entry: Any = {"workflow_id": str(workflow_id)}
         elif snapshot.interrupts:
@@ -227,7 +230,7 @@ class WorkflowEngine:
             )
         try:
             async with asyncio.timeout(left) as limit:
-                async for checkpoint in self._graph.astream(
+                async for checkpoint in graph.astream(
                     entry, config, stream_mode="checkpoints", durability="sync"
                 ):
                     await self._index_checkpoint(workflow_id, checkpoint)
@@ -237,7 +240,7 @@ class WorkflowEngine:
                     f"The workflow used up its {self._settings.workflow_timeout_seconds:g} seconds of working time"
                 ) from exc
             raise
-        snapshot = await self._graph.aget_state(config)
+        snapshot = await graph.aget_state(config)
         return WorkflowStatus.WAITING_APPROVAL if snapshot.interrupts else WorkflowStatus.COMPLETED
 
     async def _index_checkpoint(self, workflow_id: uuid.UUID, checkpoint: Any) -> None:

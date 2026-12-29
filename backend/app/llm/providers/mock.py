@@ -24,6 +24,7 @@ from app.llm.interfaces.types import (
     ToolSchema,
     Usage,
 )
+from app.llm.providers import mock_code
 
 PREFIX = "[mock] "
 
@@ -47,6 +48,8 @@ class MockProvider(LLMProvider):
             "RootCauseReport": _root_cause,
             "RemediationProposal": _remediation,
             "VerificationOpinion": _verification,
+            "ReproductionTest": mock_code.reproduction,
+            "FixProposal": mock_code.fix,
         }
         rule = rules.get(schema.__name__)
         if rule is None:

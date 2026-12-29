@@ -11,7 +11,7 @@ from app.database.session import Database
 from app.integrations.hub import IntegrationHub
 from app.models import Incident, IncidentComment, Service
 from app.models.base import utcnow
-from app.models.enums import DataMode, IncidentStatus
+from app.models.enums import DataMode, IncidentStatus, TicketKind
 from app.security.principal import Principal
 from app.services.audit import record_audit
 
@@ -42,10 +42,16 @@ async def create(
     service: str | None = None,
     environment: str | None = None,
     source: str = "manual",
+    kind: TicketKind = TicketKind.INCIDENT,
+    project_id: uuid.UUID | None = None,
+    bug: dict[str, Any] | None = None,
 ) -> Incident:
     ticketing = hub.ticketing
     async with db.session() as s:
         incident = Incident(
+            kind=kind,
+            project_id=project_id,
+            bug=bug,
             title=title,
             description=description,
             severity=severity,
@@ -65,7 +71,7 @@ async def create(
             action="incident.create",
             resource_type="incident",
             resource_id=incident_id,
-            details={"title": title, "source": source},
+            details={"title": title, "source": source, "kind": kind},
         )
     async with db.session() as s:
         return await get(s, incident_id)

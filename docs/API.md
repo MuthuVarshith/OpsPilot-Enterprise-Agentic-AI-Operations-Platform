@@ -18,11 +18,14 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" 'localhost:8080/api/v1/demo/sc
 |---|---|---|
 | `POST /auth/login`, `/auth/refresh`, `/auth/logout`, `GET /auth/me` | none | Session |
 | `GET`, `POST /users`, `PATCH /users/{id}` | `users:manage` | Accounts and roles |
-| `GET /incidents` | `incidents:read` | Filters: `status`, `severity`, `incident_type`, `service`, `q` |
+| `GET /incidents` | `incidents:read` | Filters: `kind` (`incident` or `bug`), `status`, `severity`, `incident_type`, `service`, `q` |
 | `POST /incidents`, `PATCH /incidents/{id}` | `incidents:write` | Report, edit |
 | `GET`, `POST /incidents/{id}/comments` | read, `incidents:write` | Comments |
 | `POST /incidents/{id}/investigate` | `workflows:run` | Starts the agents, returns `workflow_id`. Only one run at a time per incident |
-| `GET /workflows`, `/workflows/{id}` | `incidents:read` | Everything the workspace shows |
+| `GET /projects`, `/sandbox`, `/bugs/samples` | `incidents:read` | Code that bug tickets can be about, whether it can be run, example tickets |
+| `POST /projects`, `PUT /projects/{id}` | `projects:write` | `name`, `description`, `repository` (`owner/name`), `branch`, `subdirectory` |
+| `POST /bugs` | `incidents:write` | `project_id`, `title`, `description`, `steps`, `expected`, `actual`. The ticket is then read, commented on and worked through `/incidents/{id}` |
+| `GET /workflows`, `/workflows/{id}` | `incidents:read` | Everything the workspace shows. `bug_result` holds the result for a bug ticket |
 | `GET /workflows/{id}/events`, `/checkpoints`, `/report` | `incidents:read` | Saved events, saved steps, Markdown report |
 | `POST /workflows/{id}/cancel`, `/resume` | `workflows:run` | |
 | `GET /approvals` | `approvals:read` | Filter: `status`. `obstacle` says why you cannot decide |

@@ -9,8 +9,8 @@ from sqlalchemy import select
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.database.session import Database
-from app.models import Permission, Role, Service, User
-from app.models.enums import DocumentCategory, RoleName
+from app.models import CodeProject, Permission, Role, Service, User
+from app.models.enums import DocumentCategory, ProjectSource, RoleName
 from app.observability.logging import get_logger
 from app.rag.service import KnowledgeService
 from app.security.permissions import PERMISSIONS, ROLES
@@ -18,12 +18,14 @@ from app.security.tokens import hash_password
 
 log = get_logger(__name__)
 KNOWLEDGE_DIR = Path(__file__).resolve().parents[2] / "seed" / "knowledge"
+SAMPLE_PROJECT = "tidyshop"
 DEFAULT_DEMO_PASSWORD = "opspilot-demo"  # noqa: S105
 
 USERS = [
     ("admin@opspilot.example", "Asha Admin", RoleName.ADMIN),
     ("operator@opspilot.example", "Omar Operator", RoleName.OPERATOR),
     ("approver@opspilot.example", "Ana Approver", RoleName.OPERATOR),
+    ("tester@opspilot.example", "Tara Tester", RoleName.TESTER),
     ("viewer@opspilot.example", "Vik Viewer", RoleName.VIEWER),
 ]
 SERVICES = {
@@ -76,10 +78,16 @@ async def seed_demo(db: Database, settings: Settings) -> None:
     async with db.session() as s:
         if configured is None and settings.environment == "production":
             log.warning("demo_users_not_created", reason="Set SEED_PASSWORD to create them in production")
-        elif await s.scalar(select(User.id).limit(1)) is None:
-            roles = {r.name: r.id for r in await s.scalars(select(Role))}
-            hashed = await hash_password(configured or DEFAULT_DEMO_PASSWORD)
-            s.add_all(User(email=e, full_name=n, role_id=roles[r], password_hash=hashed) for e, n, r in USERS)
+        else:
+            known = set(await s.scalars(select(User.email)))
+            # A database from before a demo user existed gets that user too. One without demo users is left alone.
+            missing = [u for u in USERS if u[0] not in known]
+            if missing and (not known or known & {u[0] for u in USERS}):
+                roles = {r.name: r.id for r in await s.scalars(select(Role))}
+                hashed = await hash_password(configured or DEFAULT_DEMO_PASSWORD)
+                s.add_all(
+                    User(email=e, full_name=n, role_id=roles[r], password_hash=hashed) for e, n, r in missing
+                )
         existing = {x.name: x for x in await s.scalars(select(Service))}
         for name, (kind, description, team, needs) in SERVICES.items():
             if name not in existing:
@@ -91,6 +99,18 @@ async def seed_demo(db: Database, settings: Settings) -> None:
                     dependencies=[existing[n] for n in needs],
                 )
                 s.add(existing[name])
+
+
+async def seed_projects(db: Database) -> None:
+    async with db.session() as s:
+        if await s.scalar(select(CodeProject.id).where(CodeProject.name == SAMPLE_PROJECT)) is None:
+            s.add(
+                CodeProject(
+                    name=SAMPLE_PROJECT,
+                    description="Order logic of a small web shop, with real mistakes in it",
+                    source=ProjectSource.SAMPLE,
+                )
+            )
 
 
 async def seed_knowledge(knowledge: KnowledgeService) -> int:

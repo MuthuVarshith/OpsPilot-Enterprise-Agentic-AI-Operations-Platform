@@ -11,6 +11,9 @@ from app.models.enums import DataMode, Risk
 from app.security.principal import Principal
 
 if TYPE_CHECKING:
+    from app.code.github import GitHubClient
+    from app.code.sandbox import SandboxClient
+    from app.code.source import SourceService
     from app.database.session import Database
     from app.integrations.hub import IntegrationHub
     from app.rag.service import KnowledgeService
@@ -27,6 +30,9 @@ class ToolDeps:
     db: Database
     hub: IntegrationHub
     knowledge: KnowledgeService
+    source: SourceService
+    sandbox: SandboxClient
+    github: GitHubClient
 
 
 @dataclass(slots=True)
@@ -106,4 +112,5 @@ class ToolRegistry:
         return list(self._tools.values())
 
     def actions(self) -> list[ToolSpec]:
-        return [t for t in self._tools.values() if t.risk is Risk.SENSITIVE]
+        """What a remediation plan for a running service may contain. A code change is not one of them."""
+        return [t for t in self._tools.values() if t.risk is Risk.SENSITIVE and t.category != "code"]
