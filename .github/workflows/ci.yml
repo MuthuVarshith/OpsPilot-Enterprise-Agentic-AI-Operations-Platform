@@ -50,10 +50,10 @@ jobs:
     env: { INSTALL_EMBEDDINGS: "false", EMBEDDING_BACKEND: hashing, VERIFICATION_INTERVAL_SECONDS: "2" }
     steps:
       - uses: actions/checkout@v4
-      - run: env | grep -E '^(INSTALL|EMBEDDING|VERIFICATION)' > .env && docker compose up --build --detach --wait web
+      - run: env | grep -E '^(INSTALL|EMBEDDING|VERIFICATION)' > .env && docker compose up --build --detach --wait web sandbox-runner
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci && npx playwright install --with-deps chromium && E2E_URL=http://localhost:8080 npm run e2e
         working-directory: frontend
       - if: failure()
-        run: docker compose logs api
+        run: docker compose logs api sandbox-runner
