@@ -53,9 +53,9 @@ function Users({ me }: { me: string }) {
   const update = useAction(({ id, ...body }: { id: string; role?: string; is_active?: boolean }) => api.patch(`/users/${id}`, body), { done: 'Account updated', refresh })
   const create = useAction((body: object) => api.post('/users', body), { done: 'Account created', refresh, onDone: () => setOpen(false) })
   const submit = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); create.mutate(Object.fromEntries(new FormData(e.currentTarget))) }
-  const roles = <><option value="admin">Admin</option><option value="operator">Operator</option><option value="viewer">Viewer</option></>
+  const roles = <><option value="admin">Admin</option><option value="operator">Operator</option><option value="tester">Tester</option><option value="viewer">Viewer</option></>
   return (
-    <Panel flush title="People" description="Operators run investigations and decide on approvals. Viewers only read." action={<Button size="sm" onClick={() => setOpen(true)}>Add a person</Button>}>
+    <Panel flush title="People" description="Operators run investigations and decide on approvals. Testers report bugs and start their reproduction. Viewers only read." action={<Button size="sm" onClick={() => setOpen(true)}>Add a person</Button>}>
       <Loaded query={query}>{(users) => (
         <Table>
           <thead><tr><Th className="pl-4">Name</Th><Th>Role</Th><Th>Last sign-in</Th><Th>Access</Th></tr></thead>

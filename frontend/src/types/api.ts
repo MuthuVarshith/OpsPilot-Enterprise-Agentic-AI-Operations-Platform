@@ -8,12 +8,16 @@ export type Risk = 'read_only' | 'low_risk' | 'sensitive'
 export interface Page<T> { items: T[]; total: number; limit: number; offset: number }
 
 export interface User {
-  id: string; email: string; full_name: string; role: 'admin' | 'operator' | 'viewer'
+  id: string; email: string; full_name: string; role: 'admin' | 'operator' | 'tester' | 'viewer'
   is_active: boolean; permissions: string[]; last_login_at: string | null
 }
 export interface Session { access_token: string; expires_in: number; user: User }
 
+export type TicketKind = 'incident' | 'bug'
+export interface BugFacts { steps: string | null; expected: string | null; actual: string | null }
+
 export interface Incident {
+  kind: TicketKind; project: string | null; bug: BugFacts | null
   id: string; reference: string; title: string; description: string; status: IncidentStatus; severity: Severity | null
   incident_type: string | null; environment: string | null; service: string | null; reporter: string; source: string
   external_ref: string | null; resolution: string | null; created_at: string; updated_at: string; resolved_at: string | null
@@ -22,6 +26,7 @@ export interface Incident {
 export interface Comment { id: string; author_label: string; body: string; created_at: string }
 
 export interface WorkflowSummary {
+  kind: TicketKind
   id: string; incident_id: string; incident_reference: string; incident_title: string; status: WorkflowStatus
   status_reason: string | null; current_node: string | null; outcome: string | null; llm_provider: string; llm_model: string
   requested_by: string; created_at: string; started_at: string | null; finished_at: string | null; active_seconds: number
@@ -68,6 +73,7 @@ export interface Workflow extends WorkflowSummary {
     recovered: boolean; summary: string; remaining_concerns: string[]; checks: number; agent_agrees: boolean
     before: Measurement[]; after: Measurement[]
   } | null
+  bug: BugFacts | null; bug_result: BugResult | null
   has_report: boolean; agents: AgentRun[]; tools: ToolRun[]; evidence: Evidence[]; hypotheses: Hypothesis[]; plans: Plan[]
   approvals: Approval[]
   llm: {
@@ -75,6 +81,34 @@ export interface Workflow extends WorkflowSummary {
     output_tokens: number | null; average_ms: number; retries: number
   }[]
 }
+export interface TestCounts { status: string; passed: number; failed: number; skipped: number; duration_ms: number }
+export interface Attempt { attempt: number; detail: string; ref: string | null }
+/** What one run of a bug ticket has found so far. Parts appear as the steps finish. */
+export interface BugResult {
+  project?: { name: string; source: 'sample' | 'github'; repository: string | null; branch: string }
+  commit?: string; files?: number; test_files?: number; requirements?: string[]
+  limits?: Record<string, string | number | boolean | null>
+  baseline?: TestCounts & { failing: string[]; collection_errors: { id: string; message: string }[]; ref: string }
+  reproduction?: Attempt & {
+    verdict: string; attempts: (Attempt & { verdict: string })[]
+    test: { path: string; content: string; understanding: string; expected_quote: string | null; quote_found: boolean }
+    failure: { id: string; exception: string; message: string; frames: { path: string; line: number; function: string; code: string }[] } | null
+  }
+  cause?: {
+    cause: string; explanation: string; path: string; quote: string; found: boolean; ran: boolean; start: number | null
+    lines: { number: number; text: string; blamed: boolean; ran: boolean }[]
+  }
+  fix?: Attempt & { ok: boolean; gave_up: boolean; risk: string; diff: string; after: TestCounts | null; attempts: (Attempt & { ok: boolean })[] }
+  warnings?: string[]
+  delivery?: { kind: 'pull_request' | 'patch'; detail: string; url: string | null; number: number | null }
+  summary?: string; detail?: string
+}
+export interface Project {
+  id: string; name: string; description: string; source: 'sample' | 'github'; repository: string | null; branch: string
+  subdirectory: string | null; opens_pull_requests: boolean
+}
+export interface SandboxStatus { ready: boolean; detail: string; limits: Record<string, string | number | boolean | null> | null }
+export interface SampleTicket { id: string; note: string; title: string; description: string; steps: string; expected: string; actual: string; project_id: string }
 export interface WorkflowEvent {
   seq: number; workflow_id: string; type: string; agent: string | null; payload: Record<string, unknown>; created_at: string
 }

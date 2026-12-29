@@ -12,7 +12,7 @@ export default function ApprovalsPage() {
   const decided = useApprovals({ status: ['approved', 'consumed', 'rejected', 'expired', 'cancelled'], limit: 20, offset })
   return (
     <>
-      <PageHeader title="Approvals" description="Changes to running services wait here. The person who started an investigation cannot approve its fixes." />
+      <PageHeader title="Approvals" description="Changes to running services and fixes for bug tickets wait here. The person who started an investigation cannot approve its fixes." />
       <Panel flush className="mb-5" title="Waiting for a decision">
         <Loaded query={pending}>{(page) => page.items.length ? (
           <ul>{page.items.map((a) => (
@@ -27,13 +27,13 @@ export default function ApprovalsPage() {
               <ApprovalDecision approval={a} />
             </li>
           ))}</ul>
-        ) : <Empty title="Nothing is waiting">When an investigation wants to change a running service, the request appears here.</Empty>}</Loaded>
+        ) : <Empty title="Nothing is waiting">When an investigation wants to change a running service or hand over a code fix, the request appears here.</Empty>}</Loaded>
       </Panel>
       <Panel flush title="Decided">
         <Loaded query={decided}>{(page) => page.items.length ? (
           <>
             <Table>
-              <thead><tr><Th className="pl-4">Action</Th><Th>Incident</Th><Th>Decision</Th><Th>By</Th><Th>Decided</Th><Th>Comment</Th></tr></thead>
+              <thead><tr><Th className="pl-4">Action</Th><Th>Ticket</Th><Th>Decision</Th><Th>By</Th><Th>Decided</Th><Th>Comment</Th></tr></thead>
               <tbody>{page.items.map((a) => (
                 <tr key={a.id}><Td className="min-w-56 pl-4"><span className="font-medium">{label(a.tool_name)}</span><div className="text-muted-foreground">{argumentsText(a.arguments)}</div></Td>
                   <Td><Link className="whitespace-nowrap underline underline-offset-2" to={`/investigations/${a.workflow_id}`}>{a.incident_reference}</Link></Td><Td><StatusTag status={a.status} /></Td>

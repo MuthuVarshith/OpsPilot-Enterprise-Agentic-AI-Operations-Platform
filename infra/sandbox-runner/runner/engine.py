@@ -42,7 +42,7 @@ class Limits:
     processes: int = int(os.getenv("SANDBOX_PROCESSES", "128"))
     disk_mb: int = int(os.getenv("SANDBOX_DISK_MB", "128"))
     timeout_seconds: int = int(os.getenv("SANDBOX_TIMEOUT_SECONDS", "60"))
-    install_timeout_seconds: int = int(os.getenv("SANDBOX_INSTALL_TIMEOUT_SECONDS", "240"))
+    install_timeout_seconds: int = int(os.getenv("SANDBOX_INSTALL_TIMEOUT_SECONDS", "180"))
     pytest: str = os.getenv("SANDBOX_PYTEST", "pytest>=8,<10")
     runtime: str = os.getenv("SANDBOX_RUNTIME", "")  # "runsc" adds gVisor, if it is installed on the host
     pip_index_url: str = os.getenv("SANDBOX_PIP_INDEX_URL", "")

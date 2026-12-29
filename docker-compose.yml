@@ -15,6 +15,8 @@ x-api: &api
     REDIS_URL: redis://redis:6379/0
     LAB_URL: http://demo-lab:8100
     LAB_TOKEN: ${LAB_TOKEN:-demo-lab-token}
+    SANDBOX_URL: http://sandbox-runner:8200
+    SANDBOX_TOKEN: ${SANDBOX_TOKEN:-demo-sandbox-token}
     TRUSTED_PROXY_COUNT: 1
 
 services:
@@ -50,6 +52,30 @@ services:
       retries: 20
     restart: unless-stopped
 
+  # The only service that can start containers. Whoever controls the Docker socket controls the host, so it shares a
+  # network with nothing but the API, publishes no port, and accepts code to test but no image, command or option.
+  sandbox-runner:
+    build: infra/sandbox-runner
+    environment:
+      SANDBOX_TOKEN: ${SANDBOX_TOKEN:-demo-sandbox-token}
+      SANDBOX_MEMORY_MB: ${SANDBOX_MEMORY_MB:-512}
+      SANDBOX_CPUS: ${SANDBOX_CPUS:-1}
+      SANDBOX_TIMEOUT_SECONDS: ${SANDBOX_TIMEOUT_SECONDS:-60}
+      SANDBOX_RUNTIME: ${SANDBOX_RUNTIME:-}
+      SANDBOX_PIP_INDEX_URL: ${SANDBOX_PIP_INDEX_URL:-}
+    volumes: ["${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock"]
+    networks: [sandbox]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8200/healthz')"]
+      interval: 5s
+      start_period: 120s
+      retries: 20
+    restart: unless-stopped
+
   migrate:
     <<: *api
     command: alembic upgrade head
@@ -60,6 +86,7 @@ services:
   api:
     <<: *api
     volumes: [models:/models]
+    networks: [default, sandbox]
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
@@ -83,6 +110,10 @@ services:
     profiles: [observability]
     image: grafana/loki:3.5.7
     ports: ["127.0.0.1:3100:3100"]
+
+networks:
+  sandbox:
+    internal: true
 
 volumes:
   postgres:

@@ -108,7 +108,8 @@ def diff_lines(path: str, before: str, after: str) -> list[str]:
 
 
 def make_diff(snapshot: Snapshot, changed: dict[str, str]) -> str:
-    parts = [diff_lines(path, snapshot.text(path) or "", text) for path, text in sorted(changed.items())]
+    files = sorted(changed.items(), key=lambda f: (is_test_path(f[0]), f[0]))  # the code first, then the test
+    parts = [diff_lines(path, snapshot.text(path) or "", text) for path, text in files]
     return "\n".join(line for part in parts for line in part) + "\n"
 
 

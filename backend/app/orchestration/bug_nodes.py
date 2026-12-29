@@ -61,8 +61,10 @@ class SandboxUnusableError(Exception):
     """The project cannot be run. Trying again would not help."""
 
 
-def _counts(result: SandboxResult) -> dict[str, int]:
-    return {k: len(result.names(k)) for k in ("passed", "failed", "skipped")}
+def _counts(result: SandboxResult, without: str | None = None) -> dict[str, int]:
+    """The project's own tests by outcome. `without` is the file with the new test, which is shown on its own."""
+    tests = [t for t in result.tests if t.id.split("::")[0] != without]
+    return {k: sum(t.outcome == k for t in tests) for k in ("passed", "failed", "skipped")}
 
 
 def _squash(text: str) -> str:
@@ -215,6 +217,9 @@ class BugNodes(WorkflowNodes):
         )
         if answer.not_enough_information or not answer.test_code:
             detail = answer.not_enough_information or "The agent could not write a test from this ticket."
+            if state.get("reproduction", {}).get("passed_attempts"):
+                # A test did run and passed. That is a result, whatever the agent says about the ticket afterwards.
+                return {"test_attempt": attempt, "outcome": "not_reproduced"}
             return {"test_attempt": attempt, "outcome": "needs_information", "outcome_detail": detail}
         quote = _squash(answer.expected_quote or "")
         said = _squash(" ".join(v for v in ticket.values() if v))
@@ -343,7 +348,11 @@ class BugNodes(WorkflowNodes):
                 "gave_up": fix["gave_up"],
                 "risk": fix["risk"],
                 "diff": diff,
-                "after": {"status": after.status, **_counts(after), "duration_ms": after.duration_ms}
+                "after": {
+                    "status": after.status,
+                    **_counts(after, without=test["path"]),
+                    "duration_ms": after.duration_ms,
+                }
                 if after
                 else None,
                 "attempts": [*state.get("result", {}).get("fix", {}).get("attempts", []), row],
@@ -383,8 +392,8 @@ class BugNodes(WorkflowNodes):
             }
         ]
         checks = [
-            f"The new test fails without the fix and passes with it. Tests that passed before: {before['passed']}. "
-            f"Passing with the fix: {after['passed']}, one of them new."
+            f"The new test fails without the fix and passes with it. Of the project's own tests, {before['passed']} "
+            f"passed before and {after['passed']} pass with the fix."
         ]
         warnings = []
         if not test["quote_found"]:

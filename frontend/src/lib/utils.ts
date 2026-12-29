@@ -5,7 +5,7 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-const NAMES: Record<string, string> = { infra_agent: 'infrastructure agent', nvidia: 'NVIDIA', update_service_config: 'change service configuration' }
+const NAMES: Record<string, string> = { infra_agent: 'infrastructure agent', nvidia: 'NVIDIA', run_tests_in_sandbox: 'run tests in the sandbox', update_service_config: 'change service configuration' }
 
 /** "awaiting_approval" becomes "Awaiting approval". */
 export function label(value: string | null | undefined): string {
@@ -44,6 +44,7 @@ export function ago(iso: string, now = Date.now()): string {
 export const percent = (value: number) => `${Math.round(value * 100)}%`
 
 export function argumentsText(args: Record<string, unknown>): string {
+  if (args.edits && args.title) return String(args.title)
   return Object.entries(args)
     .filter(([, v]) => v != null)
     .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : String(v)}`)

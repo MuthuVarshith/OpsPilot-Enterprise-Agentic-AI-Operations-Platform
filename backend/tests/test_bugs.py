@@ -65,9 +65,8 @@ async def test_a_ticket_is_reproduced_fixed_and_approved(tester: Api, approver: 
     assert result["reproduction"]["test"]["quote_found"]
     assert result["cause"]["path"] == "tidyshop/pricing.py"
     assert result["cause"]["found"] and result["cause"]["ran"]
-    assert result["fix"]["ok"] and result["fix"]["after"] == {
-        **result["fix"]["after"], "passed": 11, "failed": 0,
-    }  # fmt: skip
+    after = result["fix"]["after"]
+    assert result["fix"]["ok"] and (after["passed"], after["failed"]) == (10, 0)
     assert "+    if amount >= BULK_DISCOUNT_FROM:" in result["fix"]["diff"]
 
     request = pending(w)
@@ -197,6 +196,15 @@ async def test_bad_fixes_are_turned_down_until_one_passes(scripted):
     assert "breaks tests that passed before" in model.prompts[3]
     # The approver is told that the ticket does not contain the expectation in these words.
     assert any("agent's reading" in x for x in w["bug_result"]["warnings"])
+
+
+async def test_a_passing_test_counts_even_if_the_model_then_gives_up(scripted):
+    passing = EMPTY.replace("[]) == 0", "[4]) == 4")
+    gives_up = {**a_test(""), "test_code": None, "not_enough_information": "The ticket contradicts itself"}
+    tester, _, _ = await scripted(a_test(passing), gives_up)
+    w = await work(tester, await report(tester), "completed")
+    assert w["outcome"] == "not_reproduced"
+    assert "already does what the test expects" in w["bug_result"]["detail"]
 
 
 async def test_a_fix_that_never_works_is_not_offered(scripted):

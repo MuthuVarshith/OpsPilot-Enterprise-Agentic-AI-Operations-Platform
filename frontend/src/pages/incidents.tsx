@@ -22,7 +22,7 @@ export default function IncidentsPage() {
     return next
   }, { replace: name !== 'offset' })
   const filtered = ['q', 'status', 'severity'].some((n) => get(n))
-  const query = useIncidents({ q: get('q'), status: get('status'), severity: get('severity'), limit: LIMIT, offset: Number(get('offset')) || 0 })
+  const query = useIncidents({ kind: 'incident', q: get('q'), status: get('status'), severity: get('severity'), limit: LIMIT, offset: Number(get('offset')) || 0 })
 
   return (
     <>

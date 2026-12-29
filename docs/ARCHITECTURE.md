@@ -10,7 +10,7 @@ it, and check whether it worked.
 flowchart LR
   UI[React console] -->|REST + WebSocket| API[FastAPI]
   API --> ENG[Workflow engine<br/>LangGraph]
-  ENG --> AG[Seven agents]
+  ENG --> AG[Agents]
   AG --> LLM[LLM router]
   LLM --> G[Gemini]
   LLM --> N[NVIDIA NIM]
@@ -20,6 +20,9 @@ flowchart LR
   AD --> LAB[Demo lab simulator]
   AD --> LIVE[Jira, Loki, Prometheus, Kubernetes, HTTP]
   EX --> RAG[RAG search]
+  EX -->|code to test| SB[Sandbox runner]
+  SB -->|starts and deletes| CT[Throwaway containers]
+  EX -->|approved fix| GH[GitHub pull request]
   API --> PG[(PostgreSQL + pgvector)]
   ENG -->|checkpoints| PG
   RAG --> PG
@@ -35,6 +38,7 @@ flowchart LR
 | Tools | `app/tools` | The only route from a model to a side effect. |
 | Integrations | `app/integrations` | One interface per capability, with simulated and live adapters. |
 | LLM | `app/llm` | Provider-independent interface plus retry, quota and fallback policy. |
+| Code | `app/code` | Reads projects, checks edits, and decides what a test run proves. |
 | RAG | `app/rag` | Extraction, chunking, local embedding, hybrid search. |
 
 ## Workflow
@@ -78,6 +82,48 @@ stateDiagram-v2
 - **Recovery**: running workflows hold a heartbeat lease. If a process dies, the next one to start takes over
   workflows whose lease has expired.
 
+## Bug tickets
+
+A ticket has a kind, and the kind picks the graph. Everything else is shared: checkpoints, the executor, approvals, audit and live events.
+
+```mermaid
+stateDiagram-v2
+  [*] --> load_code
+  load_code --> existing_tests
+  existing_tests --> write_test
+  write_test --> reproduce
+  reproduce --> write_test: test is wrong or passes, attempts left
+  reproduce --> propose_fix: reproduced
+  reproduce --> finish: not reproduced
+  propose_fix --> check_fix
+  check_fix --> propose_fix: turned down, attempts left
+  check_fix --> request_approval: all checks passed
+  check_fix --> finish: no fix
+  request_approval --> approval
+  approval --> deliver: approved
+  approval --> finish: rejected or expired
+  deliver --> finish
+  finish --> [*]
+```
+
+The model writes a test and a change. Code in `app/code` decides what they are worth: whether the failure is the project's, whether an edit is small, exact and outside the tests, whether the quoted line exists and was run, and whether any test was lost. If the expected result is not in the ticket's words, the approver sees a warning. The approval covers the exact edits, the test and the commit. The pull request is built on that commit, so what was tested is what is proposed.
+
+### Running code from a project
+
+| Step | Container has | Container does not have |
+|---|---|---|
+| Install dependencies | Network, the list of package names, an empty volume | The project's code, setup scripts (only wheels are accepted) |
+| Run tests | The code in memory, the volume read-only | Network, environment variables of OpsPilot, host folders, root, capabilities, a writable disk |
+
+Both have limits on memory, CPU, processes and time, and are removed after the run. Only the volumes with installed packages are kept, so the next run starts faster. The separate service `infra/sandbox-runner` starts them. It is the only one with the Docker socket, it shares a network with the API alone, and it accepts code, package names and test paths, never an image, an option or a command.
+
+What this does not protect against:
+
+- Containers share the kernel of the host. A kernel flaw could let hostile code out. gVisor (`SANDBOX_RUNTIME=runsc`) adds a layer.
+- Whoever takes over the sandbox runner controls Docker, and with it the host. That is why it has so small an interface.
+- The code under test runs beside the test runner, so a hostile project can fake its own test results. It cannot approve or merge anything.
+- Package names from the project are installed from PyPI. A malicious wheel can run during the tests, inside the same limits.
+
 ## Agent contracts
 
 | Agent | Tools it may call | Output |
@@ -87,6 +133,8 @@ stateDiagram-v2
 | Infrastructure Health | metrics, status, health, dependencies, deployments, containers, config changes | `Findings` |
 | Knowledge Retrieval | document search, chunk, previous resolutions | `Findings` |
 | Root Cause Analysis | none | `RootCauseReport` |
+| Bug Reproduction | none. The workflow runs its test | `ReproductionTest` |
+| Code Fix | none. The workflow runs its change | `FixProposal` |
 | Remediation Planning | none; may only name registered actions. The workflow reads the current version, settings and replicas for it | `RemediationProposal` |
 | Verification | the read-only infrastructure and log tools | `VerificationReport` |
 
@@ -113,7 +161,7 @@ evidence support a hypothesis, so a single log line can never produce a high-con
    validate, does the *person who started the workflow* hold the permission, and is there a valid approval.
 3. **Approvals are bound to exact arguments.** An approval stores a hash of tool name plus arguments, expires, can be used
    once, and cannot be granted by the person who started the investigation.
-4. **No free-form execution.** There is no shell, SQL or URL tool. Health checks use addresses from the service
+4. **No free-form execution.** There is no shell, SQL or URL tool. Code from bug tickets runs only in the sandbox. Health checks use addresses from the service
    catalogue only.
 5. **Secrets stay in the environment.** The database and API expose only whether a credential is present.
 6. **The audit table is append-only**, enforced by a database trigger.
@@ -122,7 +170,7 @@ evidence support a hypothesis, so a single log line can never produce a high-con
 |---|---|---|
 | `read_only` | search logs, API health, read incidents, search documents | permission |
 | `low_risk` | ticket comment, incident metadata, status | permission |
-| `sensitive` | restart, roll back, change configuration, scale | permission and approval |
+| `sensitive` | restart, roll back, change configuration, scale, open a pull request | permission and approval |
 
 ## LLM providers
 
@@ -139,6 +187,7 @@ erDiagram
   services ||--o{ incidents : affected
   services }o--o{ services : depends_on
   users ||--o{ incidents : reports
+  code_projects ||--o{ incidents : bugs_in
   incidents ||--o{ incident_comments : has
   incidents ||--o{ workflows : investigated_by
   workflows ||--o{ workflow_checkpoints : has

@@ -48,7 +48,9 @@ def _sections(incident: dict[str, Any], r: dict[str, Any]) -> list[str]:
         parts += [
             "## Cause",
             _quiet(cause["cause"]),
-            "The code the agent quoted was not found in the project.",
+            "The code the agent quoted was not found in the project."
+            if cause["quote"]
+            else "The agent did not point at any code.",
         ]
     if fix and fix.get("after"):
         before, after = r["baseline"], fix["after"]
@@ -56,8 +58,8 @@ def _sections(incident: dict[str, Any], r: dict[str, Any]) -> list[str]:
             "## Tests before and after",
             "| | Without the fix | With the fix |\n|---|---|---|\n"
             f"| The new test | Fails | {'Passes' if fix['ok'] else 'See below'} |\n"
-            f"| Tests that pass, without and with the new one | {before['passed']} | {after['passed']} |\n"
-            f"| Tests that fail | {before['failed']} | {after['failed']} |",
+            f"| The project's own tests that pass | {before['passed']} | {after['passed']} |\n"
+            f"| The project's own tests that fail | {before['failed']} | {after['failed']} |",
         ]
         if not fix["ok"]:
             parts += [_quiet(fix["detail"])[:1500]]

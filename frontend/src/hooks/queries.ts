@@ -2,8 +2,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryKey 
 import { toast } from 'sonner'
 import { api, errorText, query } from '@/services/api'
 import type {
-  ApprovalListItem, AuditEvent, Comment, DocumentDetail, Incident, IndexStatus, Integration, KnowledgeDocument, Metrics, Page, Scenario,
-  SearchHit, ServiceState, SystemInfo, Tool, User, Workflow, WorkflowSummary,
+  ApprovalListItem, AuditEvent, Comment, DocumentDetail, Incident, IndexStatus, Integration, KnowledgeDocument, Metrics, Page, Project, SampleTicket, SandboxStatus,
+  Scenario, SearchHit, ServiceState, SystemInfo, Tool, User, Workflow, WorkflowSummary,
 } from '@/types/api'
 
 type Params = Record<string, string | number | string[] | null | undefined>
@@ -31,6 +31,10 @@ export const useMetrics = (days: number) =>
 export const useSystem = () => useQuery({ queryKey: ['system'], queryFn: () => api.get<SystemInfo>('/system'), staleTime: 60_000 })
 export const useScenarios = (enabled: boolean) =>
   useQuery({ queryKey: ['scenarios'], queryFn: () => api.get<{ items: Scenario[] }>('/demo/scenarios'), enabled })
+export const useProjects = () => useQuery({ queryKey: ['projects'], queryFn: () => api.get<{ items: Project[] }>('/projects') })
+export const useSandbox = () => useQuery({ queryKey: ['sandbox'], queryFn: () => api.get<SandboxStatus>('/sandbox'), refetchInterval: 15_000 })
+export const useSampleTickets = (enabled: boolean) =>
+  useQuery({ queryKey: ['sample-tickets'], queryFn: () => api.get<{ items: SampleTicket[] }>('/bugs/samples'), enabled })
 export const useDocuments = (category: string) =>
   useQuery({ queryKey: ['documents', category], queryFn: () => api.get<Page<KnowledgeDocument>>(`/knowledge/documents${query({ category, limit: 100 })}`) })
 export const useDocument = (id: string | null) =>
