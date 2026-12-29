@@ -89,13 +89,21 @@ class Settings(BaseSettings):
     kubernetes_namespace: str = "default"
     kubernetes_ca_file: str | None = None
 
+    # Running a project's code. Without the two sandbox settings, bug tickets can be written but not worked on.
+    sandbox_url: str | None = None
+    sandbox_token: SecretStr | None = None
+    sandbox_wait_seconds: float = 280.0
+    github_token: SecretStr | None = None
+    max_reproduction_attempts: int = 3
+    max_fix_attempts: int = 3
+
     otel_exporter_otlp_endpoint: str | None = None
     service_name: str = Field(default="opspilot-api")
 
-    @field_validator("nvidia_base_url", "lab_url")
+    @field_validator("nvidia_base_url", "lab_url", "sandbox_url")
     @classmethod
-    def _strip_slash(cls, v: str) -> str:
-        return v.rstrip("/")
+    def _strip_slash(cls, v: str | None) -> str | None:
+        return v.rstrip("/") if v else v
 
     @model_validator(mode="after")
     def _production_is_strict(self) -> Settings:

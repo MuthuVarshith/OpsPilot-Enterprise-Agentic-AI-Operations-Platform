@@ -9,7 +9,7 @@ from app.core.errors import ConflictError, NotFoundError
 from app.database.session import Database
 from app.llm.router import LLMRouter
 from app.models import Workflow
-from app.models.enums import IncidentStatus, WorkflowStatus
+from app.models.enums import IncidentStatus, TicketKind, WorkflowStatus
 from app.orchestration.engine import WorkflowEngine
 from app.security.principal import Principal
 from app.services import incidents
@@ -25,6 +25,8 @@ class WorkflowService:
         try:
             async with self._db.session() as s:
                 incident = await incidents.get(s, incident_id)
+                if incident.kind == TicketKind.BUG:
+                    principal.require("code:run")
                 if incident.status == IncidentStatus.CLOSED:
                     raise ConflictError("This incident is closed")
                 info = self._llm.primary.get_model_info()

@@ -20,6 +20,16 @@ _PATTERNS = [
 ]
 
 
+# Real credentials only. The wider patterns above would also hit harmless code such as `token = read_token()`.
+_IN_CODE = [_PATTERNS[0], _PATTERNS[2], _PATTERNS[4], _PATTERNS[5]]
+
+
+def redact_code(text: str) -> str:
+    for pattern in _IN_CODE:
+        text = pattern.sub(MASK, text)
+    return text
+
+
 def redact_text(text: str) -> str:
     for pattern in _PATTERNS:
         text = pattern.sub(MASK, text)

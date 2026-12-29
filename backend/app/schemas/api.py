@@ -88,6 +88,32 @@ class IncidentCreate(Body):
     environment: str | None = Field(None, max_length=40)
 
 
+class BugCreate(Body):
+    title: str = Field(min_length=5, max_length=300)
+    description: str = Field(min_length=10, max_length=20_000)
+    project_id: uuid.UUID
+    steps: str = Field(min_length=5, max_length=20_000, description="What the tester did, one step per line")
+    expected: str = Field(min_length=1, max_length=5000)
+    actual: str = Field(min_length=1, max_length=5000)
+    severity: Severity | None = None
+
+
+class ProjectBody(Body):
+    name: str = Field(pattern=r"^[A-Za-z0-9][\w. -]*$", max_length=100)
+    description: str = Field(min_length=1, max_length=2000)
+    repository: str = Field(pattern=r"^[\w-]+/[\w.-]+$", description="owner/name on GitHub", max_length=140)
+    branch: str = Field(default="main", pattern=r"^\w[\w./-]*$", max_length=200)
+    subdirectory: str | None = Field(None, pattern=r"^\w[\w./-]*$", max_length=300)
+
+    @field_validator("repository", "branch", "subdirectory")
+    @classmethod
+    def _plain_path(cls, v: str | None) -> str | None:
+        """These become part of a GitHub address, so they must not be able to point somewhere else."""
+        if v and any(part in ("", ".", "..") for part in v.split("/")):
+            raise ValueError("must be a plain path")
+        return v
+
+
 class IncidentPatch(Body):
     title: str | None = Field(None, min_length=5, max_length=300)
     description: str | None = Field(None, min_length=10, max_length=20_000)
@@ -109,6 +135,9 @@ class IncidentPatch(Body):
 class IncidentOut(BaseModel):
     id: uuid.UUID
     reference: str
+    kind: str
+    project: str | None = None
+    bug: dict[str, str | None] | None = None
     title: str
     description: str
     status: str

@@ -17,9 +17,9 @@ from app.core.errors import (
     NotFoundError,
     PermissionDeniedError,
 )
-from app.models import AuditEvent, IntegrationConfiguration, Service, Workflow
+from app.models import AuditEvent, Incident, IntegrationConfiguration, Service, Workflow
 from app.models.base import utcnow
-from app.models.enums import ACTIVE_WORKFLOW, Risk
+from app.models.enums import ACTIVE_WORKFLOW, Risk, TicketKind
 from app.schemas.api import IntegrationPatch, ScenarioStarted, ServiceBody, ToolRunBody
 from app.security.principal import Principal
 from app.services import incidents, metrics
@@ -346,7 +346,14 @@ async def list_scenarios(_: Observer, c: Deps) -> Any:
 
 
 async def _no_active_workflow(s: DbSession) -> None:
-    active = await s.scalar(select(Workflow).where(Workflow.status.in_(ACTIVE_WORKFLOW)).limit(1))
+    active = await s.scalar(
+        select(Workflow)
+        .where(
+            Workflow.status.in_(ACTIVE_WORKFLOW),
+            Workflow.incident.has(Incident.kind == TicketKind.INCIDENT),
+        )
+        .limit(1)
+    )
     if active:
         raise ConflictError(
             f"{active.incident.reference} is still being investigated in the simulator. Finish or cancel it first",

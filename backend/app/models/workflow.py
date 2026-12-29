@@ -48,6 +48,7 @@ class Workflow(UUIDPrimaryKey, Timestamps, Base):
     outcome: Mapped[str | None] = mapped_column(String(40))
     triage: Mapped[dict[str, Any] | None]
     verification: Mapped[dict[str, Any] | None]
+    bug_result: Mapped[dict[str, Any] | None]  # what the sandbox showed, for bug tickets
     report_markdown: Mapped[str | None] = mapped_column(Text)
     runner_id: Mapped[str | None] = mapped_column(String(60))
     heartbeat_at: Mapped[datetime | None]

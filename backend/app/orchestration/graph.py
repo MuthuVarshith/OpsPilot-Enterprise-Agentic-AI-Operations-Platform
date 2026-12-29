@@ -16,12 +16,12 @@ from sqlalchemy.exc import InterfaceError, OperationalError
 from app.core.config import Settings
 from app.database.session import Database
 from app.models import Workflow
+from app.orchestration.bug_nodes import BugNodes, BugState
 from app.orchestration.nodes import WorkflowNodes
 from app.orchestration.state import WorkflowState
 from app.services.events import EventBus
 
 INVESTIGATORS = ("log_agent", "infra_agent", "knowledge_agent")
-Node = Callable[[WorkflowState], Awaitable[WorkflowState]]
 
 
 class StepTimeoutError(Exception):
@@ -52,17 +52,13 @@ def after_verify(max_attempts: int, state: WorkflowState) -> str:
     return "root_cause" if retry else "incident_update"
 
 
-def build_graph(
-    nodes: WorkflowNodes,
-    settings: Settings,
-    db: Database,
-    events: EventBus,
-    checkpointer: BaseCheckpointSaver[Any],
-) -> CompiledStateGraph[Any, Any, Any, Any]:
-    graph = StateGraph(WorkflowState)
+def step_adder(
+    graph: StateGraph[Any], settings: Settings, db: Database, events: EventBus
+) -> Callable[[str, Callable[[Any], Awaitable[Any]]], None]:
+    """Every step of every graph gets the same time limit, progress events and database retry."""
 
-    def step(name: str, fn: Node) -> None:
-        async def run(state: WorkflowState) -> WorkflowState:
+    def step(name: str, fn: Callable[[Any], Awaitable[Any]]) -> None:
+        async def run(state: Any) -> Any:
             workflow_id = uuid.UUID(state["workflow_id"])
             async with db.session() as s:
                 await s.execute(update(Workflow).where(Workflow.id == workflow_id).values(current_node=name))
@@ -85,6 +81,19 @@ def build_graph(
         )
         graph.add_node(name, run, retry_policy=policy)
 
+    return step
+
+
+def build_graph(
+    nodes: WorkflowNodes,
+    settings: Settings,
+    db: Database,
+    events: EventBus,
+    checkpointer: BaseCheckpointSaver[Any],
+) -> CompiledStateGraph[Any, Any, Any, Any]:
+    graph = StateGraph(WorkflowState)
+
+    step = step_adder(graph, settings, db, events)
     step("intake", nodes.intake)
     step("triage", nodes.triage)
     step("plan", nodes.plan)
@@ -118,3 +127,66 @@ def build_graph(
     graph.add_edge("incident_update", "report")
     graph.add_edge("report", END)
     return graph.compile(checkpointer=checkpointer, name="incident-response")
+
+
+def after_reproduce(max_attempts: int, state: BugState) -> str:
+    """Two tests that pass are enough to believe that the code is fine. A broken test may be tried more often."""
+    if state.get("outcome"):
+        return "finish"
+    if state["reproduction"]["verdict"] == "reproduced":
+        return "propose_fix"
+    if state["reproduction"]["passed_attempts"] >= 2:
+        return "finish"
+    return "write_test" if state["test_attempt"] < max_attempts else "finish"
+
+
+def after_check_fix(max_attempts: int, state: BugState) -> str:
+    if state["fix"]["ok"]:
+        return "request_approval"
+    again = state["fix_attempt"] < max_attempts and not state["fix"]["gave_up"]
+    return "propose_fix" if again else "finish"
+
+
+def build_bug_graph(
+    nodes: BugNodes,
+    settings: Settings,
+    db: Database,
+    events: EventBus,
+    checkpointer: BaseCheckpointSaver[Any],
+) -> CompiledStateGraph[Any, Any, Any, Any]:
+    graph = StateGraph(BugState)
+    step = step_adder(graph, settings, db, events)
+    step("load_code", nodes.load_code)
+    step("existing_tests", nodes.existing_tests)
+    step("write_test", nodes.write_test)
+    step("reproduce", nodes.reproduce)
+    step("propose_fix", nodes.propose_fix)
+    step("check_fix", nodes.check_fix)
+    step("request_approval", nodes.request_approval)
+    step("approval", nodes.approval)
+    step("deliver", nodes.deliver)
+    step("finish", nodes.finish)
+
+    ended = lambda state, following: "finish" if state.get("outcome") else following
+    graph.add_edge(START, "load_code")
+    graph.add_conditional_edges(
+        "load_code", lambda s: ended(s, "existing_tests"), ["existing_tests", "finish"]
+    )
+    graph.add_conditional_edges("existing_tests", lambda s: ended(s, "write_test"), ["write_test", "finish"])
+    graph.add_conditional_edges("write_test", lambda s: ended(s, "reproduce"), ["reproduce", "finish"])
+    graph.add_conditional_edges(
+        "reproduce",
+        partial(after_reproduce, settings.max_reproduction_attempts),
+        ["write_test", "propose_fix", "finish"],
+    )
+    graph.add_edge("propose_fix", "check_fix")
+    graph.add_conditional_edges(
+        "check_fix",
+        partial(after_check_fix, settings.max_fix_attempts),
+        ["propose_fix", "request_approval", "finish"],
+    )
+    graph.add_edge("request_approval", "approval")
+    graph.add_conditional_edges("approval", lambda s: ended(s, "deliver"), ["deliver", "finish"])
+    graph.add_edge("deliver", "finish")
+    graph.add_edge("finish", END)
+    return graph.compile(checkpointer=checkpointer, name="bug-reproduction")

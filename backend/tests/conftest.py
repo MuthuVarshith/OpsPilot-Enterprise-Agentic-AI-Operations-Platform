@@ -19,6 +19,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 
+from app.code.github import GitHubClient
 from app.container import Container, build_container
 from app.core.config import Settings
 from app.integrations.lab import LabClient
@@ -26,6 +27,7 @@ from app.llm.router import LLMRouter
 from app.main import create_app
 from app.models.enums import WorkflowStatus
 from demolab.main import create_app as create_lab
+from tests.sandbox import LocalEngine, local_sandbox
 
 PASSWORD = "test-password-123"
 WORKER = os.getenv("PYTEST_XDIST_WORKER", "")  # each parallel worker has its own database and Redis database
@@ -53,6 +55,7 @@ def make_settings(**changes: Any) -> Settings:
         "log_level": "ERROR",
         "gemini_api_key": None,
         "nvidia_api_key": None,
+        "github_token": None,
     }
     return Settings(_env_file=None, **{**values, **changes})
 
@@ -86,11 +89,21 @@ def lab_app() -> Any:
 
 @asynccontextmanager
 async def running(
-    lab_app: Any, *, llm: LLMRouter | None = None, start: bool = False, **changes: Any
+    lab_app: Any,
+    *,
+    llm: LLMRouter | None = None,
+    github: GitHubClient | None = None,
+    start: bool = False,
+    **changes: Any,
 ) -> AsyncIterator[Container]:
     settings = make_settings(**changes)
     lab = LabClient(settings, httpx.ASGITransport(lab_app))
-    async with build_container(settings, llm=llm, lab=lab, start=start) as container:
+    engine = LocalEngine()
+    sandbox = local_sandbox(settings, engine)
+    async with build_container(
+        settings, llm=llm, lab=lab, sandbox=sandbox, github=github, start=start
+    ) as container:
+        container.sandbox_engine = engine  # type: ignore[attr-defined]
         yield container
 
 
@@ -149,6 +162,11 @@ async def operator(container: Container) -> Api:
 @pytest.fixture(scope="session")
 async def approver(container: Container) -> Api:
     return await signed_in(container, "approver")
+
+
+@pytest.fixture(scope="session")
+async def tester(container: Container) -> Api:
+    return await signed_in(container, "tester")
 
 
 @pytest.fixture(scope="session")

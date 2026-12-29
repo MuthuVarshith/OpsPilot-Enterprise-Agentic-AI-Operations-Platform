@@ -10,7 +10,7 @@ from sqlalchemy import case, func, select
 from app.database.session import Database
 from app.models import AgentExecution, ApprovalRequest, Incident, LLMCall, ToolExecution, Workflow
 from app.models.base import utcnow
-from app.models.enums import ApprovalStatus, ExecutionStatus
+from app.models.enums import ApprovalStatus, ExecutionStatus, TicketKind
 
 
 def _num(value: Any, digits: int = 1) -> float | None:
@@ -19,16 +19,24 @@ def _num(value: Any, digits: int = 1) -> float | None:
 
 async def overview(db: Database, days: int) -> dict[str, Any]:
     since = utcnow() - timedelta(days=days)
+    only_incidents = Incident.kind == TicketKind.INCIDENT
+    of_incidents = Workflow.incident.has(only_incidents)
     seconds = lambda a, b: func.extract("epoch", a - b)
     async with db.session() as s:
         incidents = dict(
-            (await s.execute(select(Incident.status, func.count()).group_by(Incident.status))).tuples().all()
+            (
+                await s.execute(
+                    select(Incident.status, func.count()).where(only_incidents).group_by(Incident.status)
+                )
+            )
+            .tuples()
+            .all()
         )
         severity = dict(
             (
                 await s.execute(
                     select(func.coalesce(Incident.severity, "unknown"), func.count())
-                    .where(Incident.status.not_in(["resolved", "closed"]))
+                    .where(only_incidents, Incident.status.not_in(["resolved", "closed"]))
                     .group_by(Incident.severity)
                 )
             )
@@ -39,7 +47,7 @@ async def overview(db: Database, days: int) -> dict[str, Any]:
         daily = (
             await s.execute(
                 select(day, func.count(), func.count(Incident.resolved_at))
-                .where(Incident.created_at >= since)
+                .where(only_incidents, Incident.created_at >= since)
                 .group_by(day)
                 .order_by(day)
             )
@@ -52,14 +60,14 @@ async def overview(db: Database, days: int) -> dict[str, Any]:
                     func.percentile_cont(0.5).within_group(
                         seconds(Incident.resolved_at, Incident.created_at)
                     ),
-                ).where(Incident.resolved_at.is_not(None), Incident.created_at >= since)
+                ).where(only_incidents, Incident.resolved_at.is_not(None), Incident.created_at >= since)
             )
         ).one()
         workflows = dict(
             (
                 await s.execute(
                     select(Workflow.status, func.count())
-                    .where(Workflow.created_at >= since)
+                    .where(of_incidents, Workflow.created_at >= since)
                     .group_by(Workflow.status)
                 )
             )
@@ -70,7 +78,7 @@ async def overview(db: Database, days: int) -> dict[str, Any]:
             (
                 await s.execute(
                     select(Workflow.outcome, func.count())
-                    .where(Workflow.created_at >= since, Workflow.outcome.is_not(None))
+                    .where(of_incidents, Workflow.created_at >= since, Workflow.outcome.is_not(None))
                     .group_by(Workflow.outcome)
                 )
             )

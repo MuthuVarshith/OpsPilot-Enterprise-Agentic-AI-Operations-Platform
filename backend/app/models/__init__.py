@@ -1,6 +1,6 @@
 from app.models.base import Base
 from app.models.identity import AuditEvent, IntegrationConfiguration, Permission, Role, User
-from app.models.incidents import Incident, IncidentComment, Service
+from app.models.incidents import CodeProject, Incident, IncidentComment, Service
 from app.models.knowledge import ChunkEmbedding, DocumentChunk, EmbeddingIndex, KnowledgeDocument
 from app.models.workflow import (
     AgentExecution,
@@ -25,6 +25,7 @@ __all__ = [
     "AuditEvent",
     "Base",
     "ChunkEmbedding",
+    "CodeProject",
     "DocumentChunk",
     "EmbeddingIndex",
     "Incident",

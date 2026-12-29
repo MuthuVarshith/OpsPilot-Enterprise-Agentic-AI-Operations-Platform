@@ -14,6 +14,9 @@ from psycopg_pool import AsyncConnectionPool
 from redis.asyncio import Redis
 from sqlalchemy import select
 
+from app.code.github import GitHubClient
+from app.code.sandbox import SandboxClient
+from app.code.source import SourceService
 from app.core.config import Settings
 from app.database.session import Database
 from app.integrations.hub import IntegrationHub
@@ -21,10 +24,12 @@ from app.integrations.lab import LabClient
 from app.llm.configuration.factory import create_router
 from app.llm.router import CallRecord, LLMRouter
 from app.models import IntegrationConfiguration, LLMCall
+from app.models.enums import TicketKind
 from app.observability.logging import get_logger
 from app.orchestration.agent_runner import AgentRunner
+from app.orchestration.bug_nodes import BugNodes
 from app.orchestration.engine import WorkflowEngine
-from app.orchestration.graph import build_graph
+from app.orchestration.graph import build_bug_graph, build_graph
 from app.orchestration.nodes import WorkflowNodes
 from app.rag.embeddings import EmbedderRegistry
 from app.rag.service import KnowledgeService
@@ -32,7 +37,7 @@ from app.security.rate_limit import RateLimiter
 from app.security.tokens import TokenService
 from app.services.approvals import ApprovalService
 from app.services.events import EventBus
-from app.services.seed import seed_demo, seed_first_admin, seed_knowledge, seed_roles
+from app.services.seed import seed_demo, seed_first_admin, seed_knowledge, seed_projects, seed_roles
 from app.services.workflows import WorkflowService
 from app.tools.base import ToolDeps, ToolRegistry
 from app.tools.catalog import build_registry
@@ -86,7 +91,13 @@ async def load_integrations(db: Database, hub: IntegrationHub) -> None:
 
 @asynccontextmanager
 async def build_container(
-    settings: Settings, *, llm: LLMRouter | None = None, lab: LabClient | None = None, start: bool = True
+    settings: Settings,
+    *,
+    llm: LLMRouter | None = None,
+    lab: LabClient | None = None,
+    sandbox: SandboxClient | None = None,
+    github: GitHubClient | None = None,
+    start: bool = True,
 ) -> AsyncIterator[Container]:
     db = Database(settings)
     redis = Redis.from_url(settings.redis_url, decode_responses=True)
@@ -106,6 +117,7 @@ async def build_container(
     engine: WorkflowEngine | None = None
     router: LLMRouter | None = llm
     background: set[asyncio.Task[None]] = set()
+    sandbox, github = sandbox or SandboxClient(settings), github or GitHubClient(settings)
     try:
         saver = AsyncPostgresSaver(pool)
         await saver.setup()
@@ -138,10 +150,15 @@ async def build_container(
         registry = build_registry()
         knowledge = KnowledgeService(db, EmbedderRegistry(settings), settings.rag_min_similarity)
         executor = ToolExecutor(registry, db, events, require_separation=settings.approval_require_separation)
-        deps = ToolDeps(db, hub, knowledge)
+        deps = ToolDeps(db, hub, knowledge, SourceService(github), sandbox, github)
         agents = AgentRunner(settings, db, router, executor, events, deps)
         nodes = WorkflowNodes(settings, db, agents, executor, events, deps, knowledge)
-        engine = WorkflowEngine(settings, db, events, build_graph(nodes, settings, db, events, saver))
+        bug_nodes = BugNodes(settings, db, agents, executor, events, deps, knowledge)
+        graphs = {
+            TicketKind.INCIDENT: build_graph(nodes, settings, db, events, saver),
+            TicketKind.BUG: build_bug_graph(bug_nodes, settings, db, events, saver),
+        }
+        engine = WorkflowEngine(settings, db, events, graphs)
         container = Container(
             settings=settings,
             db=db,
@@ -165,6 +182,7 @@ async def build_container(
         await seed_roles(db)
         if settings.demo_mode:
             await seed_demo(db, settings)
+            await seed_projects(db)
         else:
             await seed_first_admin(db, settings)
         await sync_tool_definitions(db, registry)
@@ -181,6 +199,8 @@ async def build_container(
         await asyncio.gather(*background, return_exceptions=True)
         if router:
             await router.aclose()
+        await sandbox.aclose()
+        await github.aclose()
         await pool.close()
         await redis.aclose()
         await db.dispose()

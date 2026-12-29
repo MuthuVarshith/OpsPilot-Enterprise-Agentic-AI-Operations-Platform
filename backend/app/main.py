@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from starlette.exceptions import HTTPException
 
-from app.api.v1 import approvals, auth, incidents, knowledge, platform, workflows
+from app.api.v1 import approvals, auth, bugs, incidents, knowledge, platform, workflows
 from app.container import Container, build_container
 from app.core.config import Settings, get_settings
 from app.core.errors import AppError
@@ -72,7 +72,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         CORSMiddleware,
         allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
         allow_credentials=True,
-        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type", "X-Correlation-ID"],
     )
 
@@ -127,7 +127,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     api = APIRouter(
         prefix="/api/v1", responses={s: {"model": ErrorBody} for s in (401, 403, 404, 409, 422, 429)}
     )
-    for module in (auth, incidents, workflows, approvals, knowledge, platform):
+    for module in (auth, incidents, bugs, workflows, approvals, knowledge, platform):
         api.include_router(module.router)
     app.include_router(api)
 

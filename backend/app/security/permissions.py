@@ -1,4 +1,4 @@
-"""Permissions and the three roles. This file is the source, the database copy is refreshed at start-up."""
+"""Permissions and the four roles. This file is the source, the database copy is refreshed at start-up."""
 
 from __future__ import annotations
 
@@ -18,6 +18,9 @@ PERMISSIONS: dict[str, str] = {
     "users:manage": "Create users and change roles",
     "tools:observe": "Query logs, metrics and health",
     "tools:infrastructure": "Read service status, deployments, configuration and containers",
+    "projects:write": "Add and change code projects",
+    "code:run": "Run a project's code in the sandbox",
+    "actions:pull_request": "Request a pull request with a fix",
     "actions:restart": "Request a service restart",
     "actions:rollback": "Request a deployment rollback",
     "actions:configure": "Request a configuration change",
@@ -32,9 +35,8 @@ _VIEWER = {
     "tools:observe",
     "tools:infrastructure",
 }
-_OPERATOR = _VIEWER | {
-    "incidents:write",
-    "workflows:run",
+_TESTER = _VIEWER | {"incidents:write", "workflows:run", "code:run", "actions:pull_request"}
+_OPERATOR = _TESTER | {
     "approvals:decide",
     "knowledge:write",
     "audit:read",
@@ -47,5 +49,6 @@ _OPERATOR = _VIEWER | {
 ROLES: dict[RoleName, tuple[str, set[str]]] = {
     RoleName.ADMIN: ("Full access, including users and integrations", set(PERMISSIONS)),
     RoleName.OPERATOR: ("Runs investigations and decides on approvals", _OPERATOR),
+    RoleName.TESTER: ("Reports bugs and has them reproduced, approves nothing", _TESTER),
     RoleName.VIEWER: ("Reads everything operational, changes nothing", _VIEWER),
 }

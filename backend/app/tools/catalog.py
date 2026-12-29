@@ -10,6 +10,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
+from app.code.sandbox import SandboxResult
 from app.core.errors import IntegrationError
 from app.integrations.base import (
     ActionResult,
@@ -25,7 +26,14 @@ from app.integrations.base import (
 from app.models import Incident, Service
 from app.models.enums import DocumentCategory, IncidentStatus, IncidentType, Risk, Severity
 from app.services import incidents as incident_service
-from app.tools.base import NO_RETRY, ToolContext, ToolInput, ToolRegistry, ToolSpec
+from app.tools.base import NO_RETRY, RetryPolicy, ToolContext, ToolInput, ToolRegistry, ToolSpec
+from app.tools.code import (
+    Delivery,
+    PullRequestInput,
+    SandboxRunInput,
+    open_pull_request,
+    run_tests_in_sandbox,
+)
 
 ServiceName = Annotated[
     str, Field(pattern=r"^[a-z0-9][a-z0-9-]{0,62}$", description="Service name from the catalogue")
@@ -689,5 +697,29 @@ def build_registry() -> ToolRegistry:
         _set_status,
         "ticketing",
         **write,
+    )
+    add(
+        "run_tests_in_sandbox",
+        "code",
+        "Run a project's tests in a throwaway container without network access.",
+        SandboxRunInput,
+        SandboxResult,
+        "code:run",
+        low,
+        run_tests_in_sandbox,
+        timeout_seconds=285.0,
+        retry=RetryPolicy(attempts=2, delay_seconds=2),
+    )
+    add(
+        "open_pull_request",
+        "code",
+        "Open a pull request with a tested fix and its new test. It is never merged by OpsPilot.",
+        PullRequestInput,
+        Delivery,
+        "actions:pull_request",
+        Risk.SENSITIVE,
+        open_pull_request,
+        timeout_seconds=90.0,
+        retry=NO_RETRY,
     )
     return registry

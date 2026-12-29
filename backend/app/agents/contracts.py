@@ -92,3 +92,31 @@ class VerificationOpinion(BaseModel):
     recovered: bool = Field(description="Whether the measurements show that the incident is over")
     summary: str
     remaining_concerns: list[str]
+
+
+class ReproductionTest(BaseModel):
+    understanding: str = Field(description="In one or two sentences: what goes wrong and what should happen")
+    expected_quote: str | None = Field(
+        description="The words of the ticket that say what should happen, copied exactly. Null if it does not say so"
+    )
+    test_code: str | None = Field(
+        description="A complete pytest file, without a code fence. Null only if the ticket lacks information"
+    )
+    not_enough_information: str | None = Field(
+        description="What the tester has to add before a test can be written, or null"
+    )
+
+
+class CodeEdit(BaseModel):
+    path: str
+    old: str = Field(description="The passage to replace, copied exactly, whole lines with their indentation")
+    new: str = Field(description="The text that takes its place")
+
+
+class FixProposal(BaseModel):
+    cause: str = Field(description="One sentence: what the code does wrong")
+    path: str = Field(description="The file with the faulty code")
+    faulty_code: str = Field(description="The faulty line or lines, copied exactly from that file")
+    explanation: str = Field(description="Why this makes the test fail, and what the change does about it")
+    edits: list[CodeEdit] = Field(description="At most a few small edits. Empty if there is no correct fix")
+    risk: str = Field(description="What else could behave differently after the change")
